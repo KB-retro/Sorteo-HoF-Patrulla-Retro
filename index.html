@@ -1141,37 +1141,53 @@
         .admin-cabeza h2 { margin: 0 auto 0 0; text-align: left; }
         .admin-cabeza .admin-usuario { padding: 0; border: 0; background: transparent; }
         .admin-cerrar { width: auto; margin: 0; padding: 6px 12px; background: #334155; font-size: .85rem; }
-        .admin-tabs { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
-        .admin-tab {
-            flex: 0 0 auto; width: auto; margin: 0; padding: 10px 16px; border: 1px solid transparent; border-bottom: 0;
-            border-radius: 10px 10px 0 0; background: transparent; color: var(--muted); font-weight: bold; font-size: .85rem; white-space: nowrap;
+        .admin-cabeza { padding-bottom: 12px; }
+        /* Contenido en una sola columna, no demasiado ancha */
+        #adminPanel:not(.hidden) { max-width: 980px; bottom: auto; max-height: calc(100vh - 20px); }
+        @media (min-width: 760px) { #adminPanel:not(.hidden) { max-height: calc(100vh - 40px); } }
+        /* "Programar sorteo": lo principal, destacado */
+        .paso-principal { border-width: 2px !important; }
+        .paso-principal > .paso-titulo { font-size: 1.05rem; }
+        .resumen-programar {
+            margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: rgba(2,6,23,.6);
+            font-size: .85rem; line-height: 1.5; color: var(--text);
         }
-        .admin-tab.activa { background: #1e293b; color: #fff; border-color: #334155; }
-        #adminPanel[data-atab="programar"] .admin-ajustes,
-        #adminPanel:not([data-atab="programar"]) .admin-programar,
-        #adminPanel[data-atab="copias"] #advancedSettingsWrapper,
-        #adminPanel[data-atab="ajustes"] #backupSettingsWrapper { display: none; }
+        .resumen-programar .aviso-especial { color: #fbbf24; font-weight: bold; }
+        .resumen-programar .aviso-prueba { color: #67e8f9; font-weight: bold; }
+        /* Desplegables cerrados con su resumen a la derecha */
+        .admin-desplegable { padding: 0 !important; }
+        .admin-desplegable > summary {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+            padding: 12px; cursor: pointer; list-style: none; user-select: none;
+        }
+        .admin-desplegable > summary::-webkit-details-marker { display: none; }
+        .admin-desplegable > summary .paso-titulo { margin: 0; }
+        .admin-desplegable > summary .paso-titulo::before { content: "▸"; display: inline-block; width: 1em; transition: transform .2s; }
+        .admin-desplegable[open] > summary .paso-titulo::before { transform: rotate(90deg); }
+        .admin-desplegable > summary:hover, .admin-desplegable > summary:focus-visible { background: rgba(139,92,246,.12); outline: none; border-radius: 12px; }
+        .resumen-paso { margin-left: auto; color: var(--muted); font-size: .8rem; font-weight: bold; text-align: right; }
+        .resumen-paso.aviso-especial { color: #fbbf24; }
+        .resumen-paso.aviso-prueba { color: #67e8f9; }
+        .admin-desplegable[open] > :not(summary) { margin-left: 12px; margin-right: 12px; }
+        .admin-desplegable[open] > :not(summary) { max-width: calc(100% - 24px); box-sizing: border-box; }
+        .admin-desplegable[open] > .admin-btn, .admin-desplegable[open] > textarea { width: calc(100% - 24px); }
+        .admin-desplegable[open] { padding-bottom: 12px !important; }
+        .admin-ajustes > .admin-desplegable { margin-bottom: 10px; }
         .backup-settings-wrapper, .advanced-settings-wrapper {
             display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 12px; align-items: start;
         }
         .backup-settings-wrapper > *, .advanced-settings-wrapper > .bloque-ajustes { margin: 0; }
         .advanced-settings-wrapper > .grupo-titulo { grid-column: 1 / -1; margin-bottom: -4px; }
-        /* En el móvil: título y "Cerrar" arriba, la sesión debajo y las tres pestañas a partes iguales */
+        /* En el móvil: título y "Cerrar" arriba y la sesión debajo */
         @media (max-width: 600px) {
             .admin-cabeza h2 { order: 1; flex: 1 1 0; min-width: 0; font-size: .95rem; }
             .card .admin-cabeza h2 { font-size: .72rem; }
             .admin-cerrar { order: 2; }
             .admin-cabeza .admin-usuario { order: 3; flex: 0 0 100%; }
-            .admin-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-            .admin-tab { white-space: normal; padding: 8px 4px; text-align: center; line-height: 1.5; }
         }
         @media (min-width: 760px) {
             #adminPanel:not(.hidden) { inset: 20px; }
-            /* Los cuatro pasos en dos columnas: la lista de participantes a la derecha */
-            .admin-programar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 12px; align-items: start; }
-            .admin-programar > .paso { margin: 0; grid-column: 1; }
-            .admin-programar > .paso:nth-child(2) { grid-column: 2; grid-row: 1 / span 3; }
-            .admin-programar #listInput { height: calc(42vh / var(--zoom)); }
+            .admin-programar #listInput { height: calc(36vh / var(--zoom)); }
         }
 
         /* ============================================================
@@ -1217,16 +1233,14 @@
         .modal-card { border-radius: 8px; box-shadow: 0 0 22px rgba(168,85,247,.5); }
 
         /* Títulos con la letra pixel */
-        .card h2, .card h3, .tab-lista, .admin-tab, .paso-titulo, .gifts-dropdown summary {
+        .card h2, .card h3, .tab-lista, .paso-titulo, .gifts-dropdown summary {
             font-family: 'Press Start 2P', monospace; font-weight: 400; letter-spacing: .5px;
         }
         .card h2, .card h3 { font-size: .8rem; color: #fde68a; text-shadow: 0 0 8px rgba(253,230,138,.6); line-height: 1.6; }
         .tab-lista { font-size: .62rem; border-radius: 4px; }
         .gifts-dropdown summary { font-size: .7rem; }
-        .tab-lista.activa, .admin-tab.activa { background: var(--neon-rosa); color: #fff; border-color: var(--neon-rosa); box-shadow: 0 0 12px var(--neon-rosa); }
-        .admin-tab { font-size: .6rem; }
+        .tab-lista.activa { background: var(--neon-rosa); color: #fff; border-color: var(--neon-rosa); box-shadow: 0 0 12px var(--neon-rosa); }
         @media (max-width: 1023px) { .tab-lista { font-family: inherit; font-weight: bold; font-size: .78rem; letter-spacing: 0; } }
-        @media (max-width: 900px) { .admin-tab { font-size: .48rem; padding: 10px; } }
 
         /* Pasos y bloques del panel de admin */
         .paso-titulo { font-size: .62rem; color: #fde68a; line-height: 1.6; }
@@ -1243,7 +1257,7 @@
         /* Botones con relieve de pulsador */
         button { border-radius: 6px; box-shadow: 0 4px 0 rgba(0,0,0,.55), 0 0 10px rgba(168,85,247,.3); }
         button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.55); }
-        .barra-accesos button, .tab-lista, .admin-tab, .resultado-usuario, .mic-btn, .retro-time-picker button, .retro-date-panel button { box-shadow: none; }
+        .barra-accesos button, .tab-lista, .resultado-usuario, .mic-btn, .retro-time-picker button, .retro-date-panel button { box-shadow: none; }
         .top-prob-btn { background: linear-gradient(#c026d3, #7e22ce); border: 2px solid #f0abfc; border-radius: 6px; }
         .btn-toggle-view { background: rgba(34,211,238,.12); border: 1px solid var(--neon-cian); color: #a5f3fc; }
 
@@ -1433,8 +1447,8 @@
     </div>
 
     <!-- ===== PANEL DE ADMINISTRACIÓN (CON AJUSTES AVANZADOS OCULTOS) ===== -->
-    <div id="adminPanel" class="card admin-panel hidden" role="dialog" aria-modal="true" aria-labelledby="adminTitulo" data-atab="programar">
-        <!-- Cabecera fija de la ventana: título, sesión, cerrar y pestañas -->
+    <div id="adminPanel" class="card admin-panel hidden" role="dialog" aria-modal="true" aria-labelledby="adminTitulo">
+        <!-- Cabecera fija de la ventana: título, sesión y cerrar -->
         <div class="admin-cabeza">
             <div class="admin-cabeza-fila">
                 <h2 id="adminTitulo">🛠️ Panel de Control</h2>
@@ -1443,11 +1457,6 @@
             <button type="button" onclick="cerrarSesionAdmin()" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#334155;">🚪 Cerrar sesión</button>
         </div>
                 <button type="button" class="admin-cerrar" onclick="minimizarPanelAdmin()" title="Cerrar el panel (sigues como admin)">✕ Cerrar panel</button>
-            </div>
-            <div class="admin-tabs" role="tablist" aria-label="Secciones del panel">
-                <button type="button" role="tab" class="admin-tab activa" data-atab="programar" aria-selected="true" onclick="seleccionarPestanaAdmin('programar')">🎰 Programar sorteo</button>
-                <button type="button" role="tab" class="admin-tab" data-atab="copias" aria-selected="false" onclick="seleccionarPestanaAdmin('copias')">💾 Copias de seguridad</button>
-                <button type="button" role="tab" class="admin-tab" data-atab="ajustes" aria-selected="false" onclick="seleccionarPestanaAdmin('ajustes')">⚙️ Ajustes avanzados</button>
             </div>
         </div>
 
@@ -1459,58 +1468,11 @@
         </div>
 
         <!-- SECCIÓN PRINCIPAL: PROGRAMAR EL SORTEO, EN 4 PASOS -->
+        <!-- PROGRAMAR EL SORTEO: lo principal, siempre abierto. El resto, en
+             desplegables cerrados con un resumen de lo que hay dentro -->
         <div class="admin-section admin-programar">
-            <div class="paso">
-                <div class="paso-titulo"><span class="paso-num">1</span> 📅 Mes del sorteo</div>
-                <div class="fila-mes">
-                    <select id="monthSelect" aria-label="Mes del sorteo">
-                <option value="">-- Selecciona el mes --</option>
-                <option value="Enero">Enero</option>
-                <option value="Febrero">Febrero</option>
-                <option value="Marzo">Marzo</option>
-                <option value="Abril">Abril</option>
-                <option value="Mayo">Mayo</option>
-                <option value="Junio">Junio</option>
-                <option value="Julio">Julio</option>
-                <option value="Agosto">Agosto</option>
-                <option value="Septiembre">Septiembre</option>
-                <option value="Octubre">Octubre</option>
-                <option value="Noviembre">Noviembre</option>
-                <option value="Diciembre">Diciembre</option>
-                    </select>
-                    <button class="btn-secundario" onclick="guardarMesSorteo()">💾 Guardar mes</button>
-                </div>
-            </div>
-
-            <div class="paso">
-                <div class="paso-titulo"><span class="paso-num">2</span> 👥 Participantes</div>
-                <button class="telegram-btn" onclick="importarDesdeTelegram()">📲 CARGAR ÚLTIMA LISTA DE TELEGRAM</button>
-                <label class="campo-etiqueta" for="listInput">Lista de participantes</label>
-                <textarea id="listInput" placeholder="1-@M_1_c_h_3_l&#10;2-@cerebrosolido" oninput="calcularYMostrarProbabilidades()"></textarea>
-                <label class="campo-etiqueta" for="blacklistInput">⛔ Lista negra <small>(1 usuario por línea)</small></label>
-                <textarea id="blacklistInput" class="textarea-corta" placeholder="@usuario_excluido1&#10;@usuario_excluido2"></textarea>
-            </div>
-
-            <div class="paso">
-                <div class="paso-titulo"><span class="paso-num">3</span> 🎯 Tipo de sorteo</div>
-                <div class="opciones-sorteo">
-                    <label class="opcion opcion-especial">
-                        <input type="checkbox" id="specialDrawCheckbox">
-                        <span><b>🎁 Sorteo Especial</b><small>No cuenta como haber ganado la camiseta.</small></span>
-                    </label>
-                    <label class="opcion opcion-prueba">
-                        <input type="checkbox" id="pruebaCheckbox">
-                        <span><b>🧪 Tirada de prueba</b><small>Solo la veis los admins. No se guarda en el historial ni en el Hall of Fame, no hace backup, no avisa por Telegram y no toca el sorteo real.</small></span>
-                    </label>
-                </div>
-                <div id="specialPrizeWrapper" class="hidden" style="margin-top:10px;">
-                    <label class="campo-etiqueta" for="specialPrizeInput">🎁 Premio del Sorteo Especial</label>
-                    <input type="text" id="specialPrizeInput" placeholder="Ej.: Juego DOOM, modificación de Switch, instalación de modchip..." autocomplete="off">
-                </div>
-            </div>
-
-            <div class="paso">
-                <div class="paso-titulo"><span class="paso-num">4</span> ⏰ Fecha y hora</div>
+            <div class="paso paso-principal">
+                <div class="paso-titulo">🎰 Programar sorteo</div>
                 <p class="paso-ayuda">Elige el día y la hora. Con "Quitar hora" el sorteo es inmediato.</p>
             <div class="datetime-group" style="margin-top: 6px;">
                 <input type="hidden" id="drawDateInput" value="">
@@ -1560,15 +1522,67 @@
                     </div>
                 </div>
             </div>
+                <div id="resumenProgramar" class="resumen-programar" aria-live="polite"></div>
                 <button class="admin-btn" onclick="programarOEjecutarSorteo()">🎲 GUARDAR Y PROGRAMAR SORTEO</button>
                 <button type="button" id="borrarPruebaBtn" class="hidden btn-secundario" onclick="borrarTiradaPrueba()" style="margin-top:8px;">🧹 BORRAR TIRADA DE PRUEBA</button>
             </div>
+
+            <details class="paso admin-desplegable" id="bloqueTipo">
+                <summary><span class="paso-titulo">🎯 Tipo de sorteo</span><span class="resumen-paso" id="resumenTipo"></span></summary>
+                <div class="opciones-sorteo">
+                    <label class="opcion opcion-especial">
+                        <input type="checkbox" id="specialDrawCheckbox">
+                        <span><b>🎁 Sorteo Especial</b><small>No cuenta como haber ganado la camiseta.</small></span>
+                    </label>
+                    <label class="opcion opcion-prueba">
+                        <input type="checkbox" id="pruebaCheckbox">
+                        <span><b>🧪 Tirada de prueba</b><small>Solo la veis los admins. No se guarda en el historial ni en el Hall of Fame, no hace backup, no avisa por Telegram y no toca el sorteo real.</small></span>
+                    </label>
+                </div>
+                <div id="specialPrizeWrapper" class="hidden" style="margin-top:10px;">
+                    <label class="campo-etiqueta" for="specialPrizeInput">🎁 Premio del Sorteo Especial</label>
+                    <input type="text" id="specialPrizeInput" placeholder="Ej.: Juego DOOM, modificación de Switch, instalación de modchip..." autocomplete="off">
+                </div>
+            </details>
+
+            <details class="paso admin-desplegable" id="bloqueLista">
+                <summary><span class="paso-titulo">👥 Lista de participantes</span><span class="resumen-paso" id="resumenLista"></span></summary>
+                <button class="telegram-btn" onclick="importarDesdeTelegram()">📲 CARGAR ÚLTIMA LISTA DE TELEGRAM</button>
+                <label class="campo-etiqueta" for="listInput">Lista de participantes</label>
+                <textarea id="listInput" placeholder="1-@M_1_c_h_3_l&#10;2-@cerebrosolido" oninput="calcularYMostrarProbabilidades()"></textarea>
+                <label class="campo-etiqueta" for="blacklistInput">⛔ Lista negra <small>(1 usuario por línea)</small></label>
+                <textarea id="blacklistInput" class="textarea-corta" placeholder="@usuario_excluido1&#10;@usuario_excluido2"></textarea>
+            </details>
+
+            <details class="paso admin-desplegable" id="bloqueMes">
+                <summary><span class="paso-titulo">📅 Mes del sorteo</span><span class="resumen-paso" id="resumenMes"></span></summary>
+                <div class="fila-mes">
+                    <select id="monthSelect" aria-label="Mes del sorteo">
+                <option value="">-- Selecciona el mes --</option>
+                <option value="Enero">Enero</option>
+                <option value="Febrero">Febrero</option>
+                <option value="Marzo">Marzo</option>
+                <option value="Abril">Abril</option>
+                <option value="Mayo">Mayo</option>
+                <option value="Junio">Junio</option>
+                <option value="Julio">Julio</option>
+                <option value="Agosto">Agosto</option>
+                <option value="Septiembre">Septiembre</option>
+                <option value="Octubre">Octubre</option>
+                <option value="Noviembre">Noviembre</option>
+                <option value="Diciembre">Diciembre</option>
+                    </select>
+                    <button class="btn-secundario" onclick="guardarMesSorteo()">💾 Guardar mes</button>
+                </div>
+            </details>
         </div>
 
-        <!-- Copias de seguridad y ajustes avanzados (cada uno en su pestaña) -->
+        <!-- Copias de seguridad y ajustes avanzados, también plegados -->
         <div class="admin-ajustes">
 
         <!-- ===== COPIAS DE SEGURIDAD ===== -->
+        <details class="paso admin-desplegable" id="bloqueCopias">
+        <summary><span class="paso-titulo">💾 Copias de seguridad</span><span class="resumen-paso">crear, restaurar, descargar</span></summary>
         <div class="backup-settings-wrapper" id="backupSettingsWrapper">
             <div class="admin-section bloque-ajustes">
                 <div class="bloque-titulo">📀 Crear una copia</div>
@@ -1603,7 +1617,11 @@
             </div>
         </div>
 
+        </details>
+
         <!-- ===== AJUSTES AVANZADOS ===== -->
+        <details class="paso admin-desplegable" id="bloqueAjustes">
+        <summary><span class="paso-titulo">⚙️ Ajustes avanzados</span><span class="resumen-paso">historial, regalos, Hall of Fame</span></summary>
         <div class="advanced-settings-wrapper" id="advancedSettingsWrapper">
 
             <div class="grupo-titulo">📜 Historial de ganadores</div>
@@ -1698,6 +1716,7 @@
                 </div>
             </div>
         </div>
+        </details>
         </div>
     </div>
 
@@ -2096,6 +2115,7 @@
         if (!textarea || isUserEditingList || texto === null || texto === undefined) return;
         if (textarea.value !== texto) textarea.value = texto;
         calcularYMostrarProbabilidades();
+        actualizarResumenAdmin();
     }
 
     db.ref('sorteo_participantes_raw').on('value', function(snapshot) {
@@ -2266,6 +2286,7 @@
             if (specialPrizeWrapper) specialPrizeWrapper.classList.toggle('hidden', !config.activo);
             if (specialPrizeInput) specialPrizeInput.value = config.activo ? String(config.premio || '') : '';
             actualizarCartelSorteoEspecial(programData);
+            actualizarResumenAdmin();
         });
 
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3540,6 +3561,7 @@
         // El mes se muestra en la franja de estado, no en el título
         const monthSelect = document.getElementById('monthSelect');
         if (mes && monthSelect) monthSelect.value = mes;
+        actualizarResumenAdmin();
         mesCargado = true;
         actualizarJuegosDelMes();
     });
@@ -5027,6 +5049,7 @@
         if (!panel || panel.classList.contains('hidden')) return;
         panel.classList.remove('minimizado');
         document.documentElement.classList.add('admin-abierto');
+        actualizarResumenAdmin();
         const irBtn = document.getElementById('irAlPanelBtn');
         if (irBtn) irBtn.classList.add('hidden');
     }
@@ -5040,17 +5063,35 @@
         if (irBtn) irBtn.classList.remove('hidden');
     }
 
-    function seleccionarPestanaAdmin(nombre) {
-        const panel = document.getElementById('adminPanel');
-        if (!panel) return;
-        panel.dataset.atab = nombre;
-        panel.querySelectorAll('.admin-tab').forEach(function(btn) {
-            const activa = btn.dataset.atab === nombre;
-            btn.classList.toggle('activa', activa);
-            btn.setAttribute('aria-selected', activa ? 'true' : 'false');
-        });
-        panel.scrollTop = 0;
+    // Resúmenes del panel: qué se va a sortear (bajo "Programar sorteo") y lo
+    // que hay dentro de cada desplegable cerrado
+    function actualizarResumenAdmin() {
+        const lista = document.getElementById('listInput'), especial = document.getElementById('specialDrawCheckbox');
+        const prueba = document.getElementById('pruebaCheckbox'), mes = document.getElementById('monthSelect');
+        if (!lista || !especial || !prueba || !mes) return;
+        const cuenta = contarBoletos(lista.value.trim());
+        const participantes = Object.keys(cuenta.boletosPorUsuario).length, boletos = cuenta.totalBoletosValidos;
+        const textoParticipantes = participantes === 1 ? '1 participante' : participantes + ' participantes';
+        const textoBoletos = boletos === 1 ? '1 boleto' : boletos + ' boletos';
+        const tipo = prueba.checked ? { texto: '🧪 Tirada de prueba', clase: 'aviso-prueba' }
+            : especial.checked ? { texto: '🎁 Sorteo ESPECIAL', clase: 'aviso-especial' }
+            : { texto: '🏆 Normal', clase: '' };
+        const textoMes = mes.value || 'sin elegir';
+        const pon = (id, texto, clase) => { const e = document.getElementById(id); if (e) { e.textContent = texto; e.className = 'resumen-paso' + (clase ? ' ' + clase : ''); } };
+        pon('resumenTipo', tipo.texto, tipo.clase);
+        pon('resumenLista', textoParticipantes + ' · ' + textoBoletos);
+        pon('resumenMes', textoMes);
+        const r = document.getElementById('resumenProgramar');
+        if (r) {
+            const b = t => { const e = document.createElement('b'); e.textContent = t; return e; };
+            const t = document.createElement('span'); t.className = tipo.clase; t.textContent = tipo.texto;
+            r.replaceChildren('Se sorteará entre ', b(textoParticipantes), ' (' + textoBoletos + ') · ', t, ' · Mes: ', b(textoMes));
+        }
     }
+    (function () {
+        const panel = document.getElementById('adminPanel');
+        if (panel) { panel.addEventListener('input', actualizarResumenAdmin); panel.addEventListener('change', actualizarResumenAdmin); }
+    })();
 
     // Escape cierra el panel (si no hay otra ventana abierta encima)
     document.addEventListener('keydown', function(e) {
