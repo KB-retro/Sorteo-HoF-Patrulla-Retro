@@ -3,7 +3,7 @@
 Documento de traspaso: qué es el proyecto, cómo funciona, cómo se trabaja en él
 y qué decisiones ha tomado el dueño. Pensado para quien continúe el trabajo
 (una persona u otra sesión de Claude). Estado a 7 de diciembre de 2026
-(`main` = PR #28 fusionado; PR #29 en curso: rediseño).
+(`main` = PR #29 fusionado; PR #30 en curso).
 
 ## 1. Qué es
 
@@ -182,6 +182,7 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
 | #27 | Plataformas bien escritas, duración de HowLongToBeat, corrección manual de la lista que no se pierde, avisos claros si falla el Hall of Fame, HoF manual sin 0 ni negativos, resumen antes de programar y botón de estadísticas antiguas. |
 | #28 | En horizontal en pantallas bajas (móvil girado, Odin), la cabecera centrada más pequeña para ver el sorteo sin bajar. |
 | #29 | Rediseño: distribución para cada pantalla (dos columnas en horizontal y consolas, recreativa ajustada al alto en Steam Deck y portátiles, todo en proporción en 2K/4K/21:9), listas en pestañas dentro de un panel del alto de la pantalla, panel de admin como ventana con pestañas y estilo «recreativa de neón». |
+| #30 | Listas enteras en PC y en horizontal (sin «Ver todo»), con el panel a la altura de la columna del sorteo; botón de recoger fijo en el móvil; botón «📺 CRT» para quitar las líneas de barrido. |
 
 ## 8. Decisiones del dueño (no volver a proponer sin motivo)
 
@@ -197,7 +198,8 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
 - **Cabecera en horizontal**: rechazada la versión con el logo a la izquierda (descentrada). Aprobada la versión centrada y más pequeña (PR #28); en el PR #29 se mantiene centrada, con el buscador y «Lista de Participantes» en una fila.
 - **Rediseño (PR #29)**, aprobado con maquetas en 18 pantallas:
   - estilo **«recreativa de neón»** (elegido frente a «menú de consola de 16 bits»);
-  - las listas no estiran la página: en PC y en horizontal van en pestañas dentro de un panel del alto de la pantalla y se desplazan dentro;
+  - las listas no estiran la página: en PC y en horizontal van en pestañas dentro de un panel que acaba a la misma altura que la columna del sorteo (como mucho, el alto de la pantalla); se ven enteras, sin «Ver todo», y se desplazan dentro. En el móvil en vertical siguen los 3 primeros con «Ver todo» (el botón de recoger queda fijo encima de la barra);
+  - (PR #30) botón «📺 CRT» arriba a la derecha para quitar las líneas de barrido (legibilidad); se recuerda en cada navegador;
   - el panel de admin es una **ventana con pestañas** (Programar sorteo, Copias de seguridad, Ajustes avanzados). «Cerrar panel»/Escape solo la apartan: se sigue en modo admin (borrar del historial, tiradas de prueba) y el botón flotante «Panel» la reabre. Salir del modo admin: 3 clics en el logo o «Cerrar sesión».
 - **Repositorio de la web público** (lo necesita GitHub Pages gratis); el de
   copias es privado.
