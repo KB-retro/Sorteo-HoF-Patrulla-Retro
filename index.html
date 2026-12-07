@@ -1120,7 +1120,7 @@
             background: inherit; border-bottom: 1px solid #334155;
         }
         .admin-cabeza-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
-        .admin-cabeza h2 { margin: 0 auto 0 0; }
+        .admin-cabeza h2 { margin: 0 auto 0 0; text-align: left; }
         .admin-cabeza .admin-usuario { padding: 0; border: 0; background: transparent; }
         .admin-cerrar { width: auto; margin: 0; padding: 6px 12px; background: #334155; font-size: .85rem; }
         .admin-tabs { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
@@ -1134,10 +1134,19 @@
         #adminPanel[data-atab="copias"] #advancedSettingsWrapper,
         #adminPanel[data-atab="ajustes"] #backupSettingsWrapper { display: none; }
         .backup-settings-wrapper, .advanced-settings-wrapper {
-            display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; align-items: start;
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 12px; align-items: start;
         }
         .backup-settings-wrapper > *, .advanced-settings-wrapper > .bloque-ajustes { margin: 0; }
         .advanced-settings-wrapper > .grupo-titulo { grid-column: 1 / -1; margin-bottom: -4px; }
+        /* En el móvil: título y "Cerrar" arriba, la sesión debajo y las tres pestañas a partes iguales */
+        @media (max-width: 600px) {
+            .admin-cabeza h2 { order: 1; flex: 1 1 0; min-width: 0; font-size: .95rem; }
+            .card .admin-cabeza h2 { font-size: .72rem; }
+            .admin-cerrar { order: 2; }
+            .admin-cabeza .admin-usuario { order: 3; flex: 0 0 100%; }
+            .admin-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .admin-tab { white-space: normal; padding: 8px 4px; text-align: center; line-height: 1.5; }
+        }
         @media (min-width: 760px) {
             #adminPanel:not(.hidden) { inset: 20px; }
             /* Los cuatro pasos en dos columnas: la lista de participantes a la derecha */
@@ -1146,6 +1155,80 @@
             .admin-programar > .paso:nth-child(2) { grid-column: 2; grid-row: 1 / span 3; }
             .admin-programar #listInput { height: calc(42vh / var(--zoom)); }
         }
+
+        /* ============================================================
+           ESTILO "RECREATIVA DE NEÓN"
+           Marcos con brillo morado, detalles en cian y rosa, títulos con
+           la letra pixel y líneas de barrido de pantalla de tubo
+           ============================================================ */
+        :root {
+            --card: rgba(12, 8, 34, .9);
+            --accent: #a855f7; --accent-hover: #9333ea;
+            --neon: #a855f7; --neon-cian: #22d3ee; --neon-rosa: #ec4899;
+            --fondo-panel: #0c0822;
+        }
+        /* Líneas de barrido (no se pueden pulsar; desaparecen al imprimir) */
+        body::after {
+            content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 3000;
+            background: repeating-linear-gradient(to bottom, rgba(0,0,0,.16) 0 1px, transparent 1px 3px);
+        }
+        @media print { body::after { display: none; } }
+
+        .card, .tabs-listas {
+            background: var(--card); border: 2px solid var(--neon); border-radius: 8px;
+            box-shadow: 0 0 0 2px #1e1b4b, 0 0 16px rgba(168,85,247,.45), inset 0 0 22px rgba(168,85,247,.12);
+        }
+        #adminPanel:not(.hidden) {
+            background: var(--fondo-panel); border: 2px solid var(--neon); border-radius: 8px;
+            box-shadow: 0 0 0 100vmax rgba(0,0,0,.8), 0 0 24px rgba(168,85,247,.6);
+        }
+        .admin-cabeza { border-bottom-color: var(--neon); }
+        .modal-card { border-radius: 8px; box-shadow: 0 0 22px rgba(168,85,247,.5); }
+
+        /* Títulos con la letra pixel */
+        .card h2, .card h3, .tab-lista, .admin-tab, .paso-titulo, .gifts-dropdown summary {
+            font-family: 'Press Start 2P', monospace; font-weight: 400; letter-spacing: .5px;
+        }
+        .card h2, .card h3 { font-size: .8rem; color: #fde68a; text-shadow: 0 0 8px rgba(253,230,138,.6); line-height: 1.6; }
+        .tab-lista { font-size: .62rem; border-radius: 4px; }
+        .gifts-dropdown summary { font-size: .7rem; }
+        .tab-lista.activa, .admin-tab.activa { background: var(--neon-rosa); color: #fff; border-color: var(--neon-rosa); box-shadow: 0 0 12px var(--neon-rosa); }
+        .admin-tab { font-size: .6rem; }
+        @media (max-width: 1023px) { .tab-lista { font-family: inherit; font-weight: bold; font-size: .78rem; letter-spacing: 0; } }
+        @media (max-width: 900px) { .admin-tab { font-size: .48rem; padding: 10px; } }
+
+        /* Pasos y bloques del panel de admin */
+        .paso-titulo { font-size: .62rem; color: #fde68a; line-height: 1.6; }
+        .paso, .bloque-ajustes { border: 1px solid rgba(34,211,238,.45) !important; border-radius: 6px; background: rgba(2,6,23,.6) !important; }
+        .paso-num { background: var(--neon-rosa); box-shadow: 0 0 8px var(--neon-rosa); border-radius: 3px; font-family: 'Press Start 2P', monospace; font-size: .55rem; }
+
+        /* Listas: filo de color, con oro, plata y bronce para el podio */
+        .custom-list li.custom-item { border-radius: 4px; border-left: 3px solid var(--neon-cian); background: rgba(30,27,75,.75); }
+        .custom-list li.custom-item:nth-child(1) { border-left-color: #fbbf24; }
+        .custom-list li.custom-item:nth-child(2) { border-left-color: #e2e8f0; }
+        .custom-list li.custom-item:nth-child(3) { border-left-color: #fb923c; }
+        .podio-base { border-radius: 3px 3px 0 0; }
+
+        /* Botones con relieve de pulsador */
+        button { border-radius: 6px; box-shadow: 0 4px 0 rgba(0,0,0,.55), 0 0 10px rgba(168,85,247,.3); }
+        button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.55); }
+        .barra-accesos button, .tab-lista, .admin-tab, .resultado-usuario, .mic-btn, .retro-time-picker button, .retro-date-panel button { box-shadow: none; }
+        .top-prob-btn { background: linear-gradient(#c026d3, #7e22ce); border: 2px solid #f0abfc; border-radius: 6px; }
+        .btn-toggle-view { background: rgba(34,211,238,.12); border: 1px solid var(--neon-cian); color: #a5f3fc; }
+
+        /* Campos de texto y franja del sorteo en cian */
+        textarea, select, input[type="text"], input[type="search"], input[type="email"], input[type="password"] {
+            border-radius: 4px; border: 1px solid rgba(34,211,238,.55); background: rgba(2,6,23,.85);
+        }
+        .buscador-global input { border-radius: 4px; border-color: rgba(34,211,238,.55); box-shadow: 0 0 10px rgba(34,211,238,.25); }
+        .estado-sorteo { border-radius: 4px; border-color: var(--neon-cian); box-shadow: 0 0 10px rgba(34,211,238,.35); }
+
+        /* Barra de accesos */
+        .barra-accesos { background: rgba(12,8,34,.96); border-color: var(--neon); box-shadow: 0 0 14px rgba(168,85,247,.5); }
+        .barra-accesos small { color: #c4b5fd; }
+
+        /* Recreativa con brillo dorado */
+        #slotMachineCard { border-radius: 10px; box-shadow: 0 0 0 4px #312e81, 0 0 26px rgba(245,158,11,.55); }
     </style>
 </head>
 <body>

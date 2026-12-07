@@ -450,6 +450,7 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   await page.waitForTimeout(200);
   check(await page.isVisible('.tabs-listas') && JSON.stringify(await visibles()) === '["historyCard"]', 'PC: las listas también van en pestañas');
   check(await ev(() => { const c = document.getElementById('colListas'), r = c.getBoundingClientRect(); return getComputedStyle(c).position === 'sticky' && Math.abs(r.height - (innerHeight - 76)) <= 2; }), 'PC: las listas van en un panel del alto de la pantalla');
+  check(await ev(() => { const l = getComputedStyle(document.body, '::after'); return l.pointerEvents === 'none' && l.position === 'fixed' && l.backgroundImage.includes('repeating-linear-gradient') && getComputedStyle(document.querySelector('.tab-lista')).fontFamily.includes('Press Start 2P'); }), 'estilo neón: líneas de barrido que no bloquean los clics y pestañas con letra pixel');
   const columnas = await ev(() => { const a = document.querySelector('.col-principal').getBoundingClientRect(), b = document.querySelector('.col-listas').getBoundingClientRect(); return b.left >= a.right && Math.abs(a.top - b.top) < 5; });
   check(columnas, 'PC: dos columnas lado a lado');
   // Panel de admin: en PC, los pasos en dos columnas con la lista a la derecha
