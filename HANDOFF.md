@@ -3,7 +3,7 @@
 Documento de traspaso: qué es el proyecto, cómo funciona, cómo se trabaja en él
 y qué decisiones ha tomado el dueño. Pensado para quien continúe el trabajo
 (una persona u otra sesión de Claude). Estado a 7 de diciembre de 2026
-(`main` = PR #26 fusionado; PR #27 en curso).
+(`main` = PR #27 fusionado; PR #28 en curso).
 
 ## 1. Qué es
 
@@ -180,6 +180,7 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
 | #25 | Lista de participantes al día: la de Telegram no la pisa una lectura vieja de Firebase y se vuelve a leer al volver a la web tras 30 s en segundo plano. |
 | #26 | Juegos del mes: solo las plataformas (sin «los sistemas» ni la recomendación). |
 | #27 | Plataformas bien escritas, duración de HowLongToBeat, corrección manual de la lista que no se pierde, avisos claros si falla el Hall of Fame, HoF manual sin 0 ni negativos, resumen antes de programar y botón de estadísticas antiguas. |
+| #28 | En horizontal en pantallas bajas (móvil girado, Odin), la cabecera centrada más pequeña para ver el sorteo sin bajar. |
 
 ## 8. Decisiones del dueño (no volver a proponer sin motivo)
 
@@ -192,7 +193,7 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
   (La corrección manual de la lista ya no se pierde al abrir el panel: PR #27.)
 - **Avisos de error al chat de admins** (`TELEGRAM_ADMIN_CHAT_ID`): se dejan
   como están, sin configurar; ni quitarlos ni mandarlos a otro chat.
-- **Cabecera compacta en horizontal**: probada y rechazada; se queda como está.
+- **Cabecera en horizontal**: rechazada la versión con el logo a la izquierda (descentrada). Aprobada la versión centrada y más pequeña (PR #28).
 - **Repositorio de la web público** (lo necesita GitHub Pages gratis); el de
   copias es privado.
 - **Cuenta de servicio de Firebase** (en vez de `FIREBASE_SECRET`): descartada.
