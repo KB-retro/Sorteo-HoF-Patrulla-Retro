@@ -3,7 +3,7 @@
   "private": true,
   "description": "Pruebas automáticas de la web y del Worker del Sorteo HoF",
   "scripts": {
-    "test": "node worker.test.mjs && node web.test.cjs"
+    "test": "node worker.test.mjs && node web.test.cjs && node offline.test.cjs"
   },
   "devDependencies": {
     "playwright": "1.63.0"

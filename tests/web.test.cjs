@@ -829,6 +829,18 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   await page.waitForTimeout(900);
   check((await page.textContent('#searchResult')).includes('Zelda'), 'buscador de juegos: la respuesta lenta no pisa la búsqueda más reciente');
   await ev(() => { obtenerJuegosDesdeSheets = window.__juegosOrig; document.getElementById('gameSearchInput').value = ''; comprobarJuegoEnSheets(); });
+  // Al escribir rápido, la hoja de Google se descarga una sola vez
+  {
+    let descargas = 0;
+    const contar = r => { if (r.url().includes('docs.google.com')) descargas++; };
+    page.on('request', contar);
+    await ev(() => { cacheJuegosSheets = null; ultimaCargaSheets = 0; const i = document.getElementById('gameSearchInput');
+      ['Meta', 'Metal', 'Metal ', 'Metal S', 'Metal Sl'].forEach(v => { i.value = v; comprobarJuegoEnSheets(); }); });
+    await page.waitForTimeout(800);
+    page.off('request', contar);
+    check(descargas === 1, 'buscador de juegos: al escribir rápido se descarga la hoja una sola vez (' + descargas + ')');
+    await ev(() => { document.getElementById('gameSearchInput').value = ''; comprobarJuegoEnSheets(); });
+  }
 
   // ===== Buscador del Historial =====
   const buscarHist = async q => { await page.fill('#historySearchInput', q); await page.waitForTimeout(250); return ev(() => [...document.querySelectorAll('#historyList li.custom-item')].map(li => li.innerText.replace(/\s+/g, ' '))); };
@@ -1063,7 +1075,7 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
       window.__DB__.set('mes_sorteo', 'Enero'); window.__DB__.set('juegos_proximo_sorteo', { mes: 'Enero', juegosMes: [{ titulo: 'Viejo', plataformas: 'PC' }], juegosArcade: [], timestamp: 1 }); });
     await page.waitForTimeout(200);
     check(await ev(() => window.__pedidos2) === 1 && (await page.textContent('#juegosMesLista')).includes('⏱️ 3 h'), 'duración: los juegos guardados con el formato antiguo se actualizan desde Telegram');
-    await ev(() => { juegosBuscadosMes = ''; window.__DB__.set('juegos_proximo_sorteo', { mes: 'Enero', juegosMes: [{ titulo: 'Actual', plataformas: 'PC', duracion: '2 h' }], juegosArcade: [], timestamp: 2, version: VERSION_JUEGOS }); });
+    await ev(() => { juegosBuscadosMes = ''; window.__DB__.set('juegos_proximo_sorteo', { mes: 'Enero', juegosMes: [{ titulo: 'Actual', plataformas: 'PC', duracion: '2 h' }], juegosArcade: [], fechaSorteo: Date.now() + 86400000, timestamp: 2, version: VERSION_JUEGOS }); });
     await page.waitForTimeout(200);
     check(await ev(() => window.__pedidos2) === 1, 'duración: con el formato nuevo no se vuelve a pedir a Telegram');
     await ev(g => { obtenerJuegosMesYArcade = window.__orig2; window.__DB__.set('juegos_proximo_sorteo', g.jp); window.__DB__.set('mes_sorteo', g.mes); }, guardado);
@@ -1079,6 +1091,89 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     await page.setViewportSize({ width: 412, height: 915 }); await page.waitForTimeout(200);
     check((await medir()).logo > 78, 'vertical: la cabecera no cambia');
     await page.setViewportSize(tam);
+  }
+  // Vista previa al compartir: imagen ligera y con su tamaño real
+  {
+    const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const img = fs.readFileSync(path.join(REPO, 'vista-previa.jpg'));
+    const ancho = img.readUInt16BE(img.indexOf(Buffer.from([0xFF, 0xC2])) + 7) || img.readUInt16BE(img.indexOf(Buffer.from([0xFF, 0xC0])) + 7);
+    const alto = img.readUInt16BE(img.indexOf(Buffer.from([0xFF, 0xC2])) + 5) || img.readUInt16BE(img.indexOf(Buffer.from([0xFF, 0xC0])) + 5);
+    check(/og:image" content="[^"]*vista-previa\.jpg/.test(html) && /twitter:image" content="[^"]*vista-previa\.jpg/.test(html) && html.includes('og:image:width" content="1200"') && html.includes('og:image:height" content="630"') && ancho === 1200 && alto === 630 && img.length < 200000,
+      'vista previa: imagen de 1200×630 y menos de 200 KB (' + ancho + '×' + alto + ', ' + Math.round(img.length / 1024) + ' KB)');
+    // Carga: Firebase y el confeti se cargan después del contenido, justo antes del script principal
+    const posFirebase = html.indexOf('firebase-app-compat.js'), posConfeti = html.indexOf('confetti.browser.js');
+    check(posFirebase > html.indexOf('id="estadoSorteo"') && posConfeti > html.indexOf('id="estadoSorteo"') && html.indexOf('</head>') < posConfeti && html.indexOf('firebase.initializeApp') > posFirebase, 'carga: los scripts de Firebase no bloquean el pintado de la página');
+  }
+  // Accesibilidad: los buscadores tienen nombre para los lectores de pantalla
+  check(await ev(() => ['gameSearchInput', 'winnersSearchInput', 'hofSearchInput', 'historySearchInput', 'buscarmeInput', 'giftUserInput', 'manualUserAdmin', 'hofManualInput'].every(id => (document.getElementById(id).getAttribute('aria-label') || '').length > 5)), 'accesibilidad: los buscadores y campos tienen etiqueta');
+  // Añadir al calendario
+  {
+    const actualAntes = await db('sorteo_actual'), mesAntes = await db('mes_sorteo');
+    const t0 = Date.UTC(2030, 0, 18, 20, 0, 0);
+    await ev(t => { window.__DB__.set('mes_sorteo', 'Enero'); window.__DB__.set('sorteo_actual', { status: 'programado', targetTime: t, rawLines: '1-@A' }); }, t0);
+    await page.waitForTimeout(1200);
+    check(await page.isVisible('#botonCalendario'), 'calendario: botón visible con un sorteo programado');
+    const ics = await ev(() => textoCalendarioICS(datosEventoSorteo(), Date.UTC(2029, 0, 1)));
+    check(ics.includes('DTSTART:20300118T200000Z') && ics.includes('DTEND:20300118T201500Z') && ics.includes('TRIGGER:-PT1H') && ics.includes('TRIGGER:-PT10M') && ics.includes('(Enero)') && ics.includes('kb-retro.github.io') && ics.split('\r\n').length > 15, 'calendario: el archivo tiene la hora del sorteo y los avisos');
+    check((await ev(() => enlaceGoogleCalendar(datosEventoSorteo()))).includes('dates=20300118T200000Z/20300118T201500Z'), 'calendario: enlace de Google Calendar con la hora del sorteo');
+    const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 3000 }).catch(() => null), page.click('#botonCalendario')]);
+    check(descarga && descarga.suggestedFilename() === 'sorteo-patrulla-retro.ics', 'calendario: el botón descarga el .ics');
+    // Sin sorteo programado: se usa el día anunciado en Telegram
+    await ev(t => { window.__DB__.set('sorteo_actual', { status: 'inactivo' }); fechaSorteoTelegram = { inicio: t, mes: 'Enero' }; }, t0);
+    await page.waitForTimeout(1200);
+    const franja = await page.textContent('#estadoSorteo');
+    check(franja.includes('Sorteo de Enero') && franja.includes('anunciado en el canal') && await page.isVisible('#botonCalendario'), 'calendario: sin programar, usa el día anunciado en el canal ' + JSON.stringify(franja));
+    await ev(() => { fechaSorteoTelegram = { inicio: Date.now() - 1000, mes: 'Enero' }; });
+    await page.waitForTimeout(1200);
+    check(!(await page.isVisible('#botonCalendario')), 'calendario: sin botón si el día anunciado ya ha pasado');
+    await ev(g => { fechaSorteoTelegram = null; window.__DB__.set('sorteo_actual', g.a); window.__DB__.set('mes_sorteo', g.m); }, { a: actualAntes, m: mesAntes });
+    await page.waitForTimeout(300);
+  }
+  // Día del sorteo leído del canal de Telegram
+  {
+    const msg = 'Ya podéis empezar a jugar.<br><br>El numero saldrá del Sorteo de un numero Aleatorio entre los que participan el día 31 de Diciembre del 2026 a las 21:00.<br>El numero que salga de entre los numeros de los participantes en finalizar todos los juegos del MES CORRESPONDIENTES, sera el ganador';
+    const fechas = await ev(m => {
+      const d = document.createElement('div'); d.innerHTML = m;
+      return [extraerFechaSorteo(textoTelegram(d)),
+        extraerFechaSorteo('El sorteo será el día 15 de julio del 2027 a las 21:30'),
+        extraerFechaSorteo('Sorteo: el dia 3 de marzo de 2027 a las 9'),
+        extraerFechaSorteo('Nos vemos el día 31 de Diciembre del 2026 a las 21:00'),
+        extraerFechaSorteo('El sorteo es el día 40 de Diciembre del 2026 a las 21:00')];
+    }, msg);
+    check(fechas[0] === Date.UTC(2026, 11, 31, 20, 0), 'Telegram: lee "el día 31 de Diciembre del 2026 a las 21:00" en hora de España (invierno) ' + fechas[0]);
+    check(fechas[1] === Date.UTC(2027, 6, 15, 19, 30) && fechas[2] === Date.UTC(2027, 2, 3, 8, 0), 'Telegram: horario de verano, sin tildes y sin minutos');
+    check(fechas[3] === null && fechas[4] === null, 'Telegram: no lee fechas que no son del sorteo ni días imposibles');
+    // Se lee con los juegos del mes; si un mensaje posterior habla de un sorteo ya pasado, se salta
+    const guardado = { mes: await db('mes_sorteo'), jp: await db('juegos_proximo_sorteo'), sa: await db('sorteo_actual') };
+    const anio = new Date().getFullYear() + 1;
+    const mensaje = t => '<div class="tgme_widget_message_text">' + t + '</div>';
+    telegramHtml = mensaje('El numero saldrá del Sorteo de un numero Aleatorio entre los que participan el día 31 de Diciembre del ' + anio + ' a las 21:00.') +
+      mensaje('¡Enhorabuena! El sorteo del día 30 de Noviembre del 2020 a las 21:00 lo ganó @Alguien');
+    const datos = await ev(() => obtenerJuegosMesYArcade('Diciembre'));
+    check(datos.fechaSorteo === Date.UTC(anio, 11, 31, 20, 0), 'Telegram: la fecha se lee junto a los juegos del mes y se salta una fecha ya pasada');
+    // Juegos al día pero sin fecha: se mira el canal una vez y solo se añade la fecha
+    await ev(() => { window.__pedidosF = 0; window.__origF = obtenerJuegosMesYArcade; obtenerJuegosMesYArcade = m => { window.__pedidosF++; return window.__origF(m); };
+      window.__DB__.set('sorteo_actual', { status: 'inactivo' });
+      window.__DB__.set('juegos_proximo_sorteo', { mes: 'Diciembre', juegosMes: [{ titulo: 'Guardado', plataformas: 'PC' }], juegosArcade: ['Arcade guardado'], timestamp: 1, version: VERSION_JUEGOS });
+      window.__DB__.set('mes_sorteo', 'Diciembre'); });
+    await page.waitForTimeout(300);
+    await ev(() => { window.__pedidosF = 0; fechaBuscadaEnEstaVisita = false; actualizarJuegosDelMes(); });
+    await page.waitForTimeout(1500);
+    const jp = await db('juegos_proximo_sorteo');
+    const franjaF = await page.textContent('#estadoSorteo');
+    check(await ev(() => window.__pedidosF) === 1 && franjaF.includes('31/12') && franjaF.includes('anunciado en el canal') && jp.juegosMes[0].titulo === 'Guardado' && jp.juegosArcade[0] === 'Arcade guardado' && (await page.textContent('#juegosMesLista')).includes('Guardado') && !('fechaSorteo' in jp),
+      'Telegram: sin fecha, se busca en el canal una vez y se muestra sin tocar los juegos guardados (un visitante no guarda nada) ' + JSON.stringify(franjaF));
+    await ev(() => window.__DB__.set('juegos_proximo_sorteo/fechaSorteo', null)); await page.waitForTimeout(300);
+    check(await ev(() => window.__pedidosF) === 1, 'Telegram: el canal se mira solo una vez por visita');
+    await ev(() => { obtenerJuegosMesYArcade = window.__origF; });
+    telegramHtml = null;
+    await ev(f => { window.__DB__.set('sorteo_actual', { status: 'inactivo' }); window.__DB__.set('mes_sorteo', 'Diciembre');
+      window.__DB__.set('juegos_proximo_sorteo', { mes: 'Diciembre', juegosMes: [{ titulo: 'X', plataformas: 'PC' }], juegosArcade: [], fechaSorteo: f, timestamp: 1, version: VERSION_JUEGOS }); }, Date.now() + 5 * 86400000);
+    await page.waitForTimeout(1300);
+    const franja = await page.textContent('#estadoSorteo');
+    check(franja.includes('anunciado en el canal') && await page.isVisible('#botonCalendario'), 'Telegram: la franja muestra el día anunciado y el botón del calendario ' + JSON.stringify(franja));
+    await ev(g => { window.__DB__.set('juegos_proximo_sorteo', g.jp); window.__DB__.set('mes_sorteo', g.mes); window.__DB__.set('sorteo_actual', g.sa); fechaSorteoTelegram = null; }, guardado);
+    await page.waitForTimeout(300);
   }
   // Visitor doesn't write Telegram list
   check(!errors.some(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes|Error actualizando el Hall of Fame/.test(x)), 'sin errores JS inesperados: ' + JSON.stringify(errors.filter(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes|Error actualizando el Hall of Fame/.test(x))));
