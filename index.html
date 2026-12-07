@@ -4,6 +4,37 @@
     <meta charset="UTF-8">
     <!-- Efecto CRT apagado si el visitante lo quitó (se aplica antes de pintar) -->
     <script>try { if (localStorage.getItem('efectoCRT') === 'no') document.documentElement.classList.add('sin-crt'); } catch (e) {}</script>
+    <!-- La página se pinta antes de que termine de cargar Firebase y el script
+         principal (al final). Mientras tanto, los clics y lo que se escribe en
+         botones y campos se guardan y se repiten en cuanto todo está listo. -->
+    <script>
+    (function () {
+        var pendientes = [];
+        var CON_FUNCION = '[onclick],[oninput],[onchange],[onsubmit],[onfocus],[onblur]';
+        function retener(e) {
+            if (window.__webLista) return;
+            var t = e.target;
+            if (!t || !t.closest || !t.closest(CON_FUNCION)) return;
+            e.stopPropagation();
+            if (e.type === 'submit') e.preventDefault();
+            if (e.type === 'click' || e.type === 'input' || e.type === 'change') pendientes.push(e);
+        }
+        ['click', 'input', 'change', 'submit', 'focus', 'blur'].forEach(function (tipo) { document.addEventListener(tipo, retener, true); });
+        window.__webArrancada = function () {
+            if (window.__webLista) return;
+            window.__webLista = true;
+            pendientes.forEach(function (e, i) {
+                if (e.type === 'click') { e.target.click(); return; }
+                // De lo escrito basta con avisar una vez por campo (ya tiene el texto final)
+                var yaHay = pendientes.slice(i + 1).some(function (o) { return o.target === e.target && o.type === e.type; });
+                if (!yaHay) e.target.dispatchEvent(new Event(e.type, { bubbles: true }));
+            });
+            pendientes = [];
+        };
+        // Por si el script principal fallara: no dejar la página bloqueada
+        window.addEventListener('load', function () { setTimeout(function () { window.__webLista = true; }, 0); });
+    })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sorteo HoF Patrulla Retro</title>
 
@@ -1234,6 +1265,7 @@
         html.sin-crt .boton-crt .crt-estado::after { content: "OFF"; }
         .boton-crt .crt-estado::after { content: "ON"; }
         @media print { .boton-crt { display: none; } }
+        html.sin-conexion .boton-crt { top: 42px; }   /* debajo del aviso "Sin conexión" */
 
         .card, .tabs-listas {
             background: var(--card); border: 2px solid var(--neon); border-radius: 8px;
@@ -1801,9 +1833,9 @@
 <!-- Confeti y Firebase (antes del script principal, que los usa) -->
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.js" integrity="sha384-/Ko/tqVwPYurnBe+Mj8WWw+39WmyOZn/kU+neqXn4hRxGI575k07mB/hIekAT51+" crossorigin="anonymous"></script>
 
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js" crossorigin="anonymous"></script>
 <script>
     // ============================================================
     //  CONFIGURACIÓN DE FIREBASE
@@ -3452,7 +3484,7 @@
         let fechaSorteo = null;
         for (let i = mensajes.length - 1; i >= 0 && !fechaSorteo; i--) {
             const f = extraerFechaSorteo(textoTelegram(mensajes[i]));
-            if (f && f > Date.now()) fechaSorteo = f;
+            if (f && f > ahoraServidor()) fechaSorteo = f;
         }
 
         return {
@@ -3487,8 +3519,10 @@
         const mes = nombresMeses.findIndex(n => normalizarTexto(n) === m[2]);
         const dia = Number(m[1]), hora = Number(m[4]), minuto = Number(m[5] || 0);
         if (mes < 0 || dia < 1 || dia > 31 || hora > 23 || minuto > 59) return null;
-        let anio = m[3] ? Number(m[3]) : new Date().getFullYear();
-        if (!m[3] && horaEspanaAMs(anio, mes, dia, hora, minuto) < Date.now() - 180 * 86400000) anio++;
+        let anio = m[3] ? Number(m[3]) : new Date(ahoraServidor()).getFullYear();
+        if (!m[3] && horaEspanaAMs(anio, mes, dia, hora, minuto) < ahoraServidor() - 180 * 86400000) anio++;
+        // Un día que no existe (31 de abril, 30 de febrero...) no se convierte en otro
+        if (new Date(Date.UTC(anio, mes, dia)).getUTCDate() !== dia) return null;
         return horaEspanaAMs(anio, mes, dia, hora, minuto);
     }
 
@@ -3513,8 +3547,11 @@
         lm.innerHTML = "";
         la.innerHTML = "";
         // Día del sorteo anunciado en el canal: para la franja y el botón del calendario
-        // (la franja se actualiza sola en el siguiente segundo)
-        fechaSorteoTelegram = Number(data.fechaSorteo) > 0 ? { inicio: Number(data.fechaSorteo), mes: mes || '' } : null;
+        // (la franja se actualiza sola en el siguiente segundo). Si los datos guardados
+        // no la traen, vale la que se haya encontrado en el canal durante esta visita.
+        const fechaGuardada = Number(data.fechaSorteo) > 0 ? Number(data.fechaSorteo) : 0;
+        const fecha = fechaGuardada || fechaSorteoVisita;
+        fechaSorteoTelegram = fecha ? { inicio: fecha, mes: mes || '' } : null;
         const jm = Array.isArray(data.juegosMes) ? data.juegosMes : [];
         const ja = Array.isArray(data.juegosArcade) ? data.juegosArcade : [];
 
@@ -3595,11 +3632,13 @@
             if ((Number(d.version) || 0) >= VERSION_JUEGOS) {
                 // Juegos al día: solo se mira el canal (una vez) si falta el día del sorteo,
                 // y entonces se actualiza solo la fecha, sin tocar los juegos guardados.
-                if (Number(d.fechaSorteo) > Date.now() || fechaBuscadaEnEstaVisita || !mesCargado) return;
+                if (Number(d.fechaSorteo) > ahoraServidor() || fechaBuscadaEnEstaVisita || !mesCargado) return;
                 fechaBuscadaEnEstaVisita = true;
                 const mesFecha = mesSorteoActivo || d.mes;
                 obtenerJuegosMesYArcade(mesFecha).then(function(datos) {
-                    if (!datos.fechaSorteo || datosJuegosGuardados !== d) return;
+                    if (!datos.fechaSorteo) return;
+                    fechaSorteoVisita = datos.fechaSorteo;
+                    if (datosJuegosGuardados !== d) return;
                     const conFecha = Object.assign({}, d, { fechaSorteo: datos.fechaSorteo });
                     mostrarJuegosMesYArcade(conFecha, d.mes || mesFecha);
                     if (usuarioAdmin) db.ref("juegos_proximo_sorteo/fechaSorteo").set(datos.fechaSorteo)
@@ -3615,6 +3654,7 @@
         juegosBuscadosMes = mes;
         fechaBuscadaEnEstaVisita = true;
         obtenerJuegosMesYArcade(mes).then(function(datos) {
+            if (datos.fechaSorteo) fechaSorteoVisita = datos.fechaSorteo;
             if (mes !== mesSorteoActivo) return;
             mostrarJuegosMesYArcade(datos, mes);
             if (usuarioAdmin) {
@@ -4177,6 +4217,7 @@
     // ============================================================
     // Día del sorteo anunciado en el canal de Telegram (ms), mientras no esté programado.
     var fechaSorteoTelegram = null;   // var: se usa desde el listener de los juegos del mes
+    var fechaSorteoVisita = 0;        // la encontrada en el canal en esta visita (un visitante no la guarda)
 
     // { inicio (ms), mes, anunciado } del próximo sorteo, o null si no hay ninguno por delante.
     function datosEventoSorteo(ahora) {
@@ -4212,8 +4253,23 @@
             'URL:' + URL_WEB_SORTEO,
             'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT1H', 'DESCRIPTION:' + esc(titulo + ' en 1 hora'), 'END:VALARM',
             'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT10M', 'DESCRIPTION:' + esc(titulo + ' en 10 minutos'), 'END:VALARM',
-            'END:VEVENT', 'END:VCALENDAR', ''
-        ].join('\r\n');
+            'END:VEVENT', 'END:VCALENDAR'
+        ].map(plegarLineaICS).join('\r\n') + '\r\n';
+    }
+
+    // Las líneas de un .ics no pueden pasar de 75 bytes: se parten y la
+    // continuación empieza con un espacio (sin cortar letras ni emojis).
+    function plegarLineaICS(linea) {
+        const bytes = c => new TextEncoder().encode(c).length;
+        const partes = [];
+        let actual = '', tam = 0, limite = 75;
+        for (const c of Array.from(linea)) {
+            const b = bytes(c);
+            if (tam + b > limite) { partes.push(actual); actual = ''; tam = 0; limite = 74; }
+            actual += c; tam += b;
+        }
+        partes.push(actual);
+        return partes.join('\r\n ');
     }
 
     function enlaceGoogleCalendar(evento) {
@@ -5301,7 +5357,9 @@
     }
     function actualizarAvisoSinConexion() {
         const aviso = document.getElementById('avisoSinConexion');
-        if (aviso) aviso.classList.toggle('hidden', navigator.onLine !== false);
+        const sinConexion = navigator.onLine === false;
+        if (aviso) aviso.classList.toggle('hidden', !sinConexion);
+        document.documentElement.classList.toggle('sin-conexion', sinConexion);
     }
     window.addEventListener('online', actualizarAvisoSinConexion);
     window.addEventListener('offline', actualizarAvisoSinConexion);
@@ -6098,6 +6156,9 @@
         displayValue.textContent = "-- / ----";
         valueInput.value = "";
     }
+
+    // Todo listo: se repiten los clics y lo escrito antes de que terminara de cargar
+    if (window.__webArrancada) window.__webArrancada();
 </script>
 </body>
 </html>

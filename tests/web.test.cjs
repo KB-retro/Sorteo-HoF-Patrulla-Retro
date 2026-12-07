@@ -1114,7 +1114,12 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     await page.waitForTimeout(1200);
     check(await page.isVisible('#botonCalendario'), 'calendario: botón visible con un sorteo programado');
     const ics = await ev(() => textoCalendarioICS(datosEventoSorteo(), Date.UTC(2029, 0, 1)));
-    check(ics.includes('DTSTART:20300118T200000Z') && ics.includes('DTEND:20300118T201500Z') && ics.includes('TRIGGER:-PT1H') && ics.includes('TRIGGER:-PT10M') && ics.includes('(Enero)') && ics.includes('kb-retro.github.io') && ics.split('\r\n').length > 15, 'calendario: el archivo tiene la hora del sorteo y los avisos');
+    const icsJunto = ics.replace(/\r\n /g, '');
+    check(icsJunto.includes('DTSTART:20300118T200000Z') && icsJunto.includes('DTEND:20300118T201500Z') && icsJunto.includes('TRIGGER:-PT1H') && icsJunto.includes('TRIGGER:-PT10M') && icsJunto.includes('(Enero)') && icsJunto.includes('kb-retro.github.io') && ics.split('\r\n').length > 15, 'calendario: el archivo tiene la hora del sorteo y los avisos');
+    const lineasICS = await ev(() => textoCalendarioICS(datosEventoSorteo(), Date.UTC(2029, 0, 1)).split('\r\n'));
+    const desplegado = lineasICS.join('\r\n').replace(/\r\n /g, '');
+    check(lineasICS.every(l => new TextEncoder().encode(l).length <= 75) && desplegado.includes('DESCRIPTION:Cuenta atrás y resultado en directo: https://kb-retro.github.io/Sorteo-HoF-Patrulla-Retro/'),
+      'calendario: líneas de 75 bytes como mucho y el texto completo al juntarlas');
     check((await ev(() => enlaceGoogleCalendar(datosEventoSorteo()))).includes('dates=20300118T200000Z/20300118T201500Z'), 'calendario: enlace de Google Calendar con la hora del sorteo');
     const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 3000 }).catch(() => null), page.click('#botonCalendario')]);
     check(descarga && descarga.suggestedFilename() === 'sorteo-patrulla-retro.ics', 'calendario: el botón descarga el .ics');
@@ -1143,6 +1148,9 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     check(fechas[0] === Date.UTC(2026, 11, 31, 20, 0), 'Telegram: lee "el día 31 de Diciembre del 2026 a las 21:00" en hora de España (invierno) ' + fechas[0]);
     check(fechas[1] === Date.UTC(2027, 6, 15, 19, 30) && fechas[2] === Date.UTC(2027, 2, 3, 8, 0), 'Telegram: horario de verano, sin tildes y sin minutos');
     check(fechas[3] === null && fechas[4] === null, 'Telegram: no lee fechas que no son del sorteo ni días imposibles');
+    const imposibles = await ev(() => [extraerFechaSorteo('El sorteo será el día 31 de abril del 2027 a las 21:00'),
+      extraerFechaSorteo('El sorteo será el día 29 de febrero del 2027 a las 21:00'), extraerFechaSorteo('El sorteo será el día 29 de febrero del 2028 a las 21:00')]);
+    check(imposibles[0] === null && imposibles[1] === null && imposibles[2] === Date.UTC(2028, 1, 29, 20, 0), 'Telegram: un día que no existe (31 de abril, 29 de febrero sin bisiesto) no se convierte en otro');
     // Se lee con los juegos del mes; si un mensaje posterior habla de un sorteo ya pasado, se salta
     const guardado = { mes: await db('mes_sorteo'), jp: await db('juegos_proximo_sorteo'), sa: await db('sorteo_actual') };
     const anio = new Date().getFullYear() + 1;
@@ -1165,6 +1173,8 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
       'Telegram: sin fecha, se busca en el canal una vez y se muestra sin tocar los juegos guardados (un visitante no guarda nada) ' + JSON.stringify(franjaF));
     await ev(() => window.__DB__.set('juegos_proximo_sorteo/fechaSorteo', null)); await page.waitForTimeout(300);
     check(await ev(() => window.__pedidosF) === 1, 'Telegram: el canal se mira solo una vez por visita');
+    await page.waitForTimeout(1200);
+    check((await page.textContent('#estadoSorteo')).includes('anunciado en el canal') && await page.isVisible('#botonCalendario'), 'Telegram: la fecha encontrada en la visita no se pierde al cambiar los datos guardados');
     await ev(() => { obtenerJuegosMesYArcade = window.__origF; });
     telegramHtml = null;
     await ev(f => { window.__DB__.set('sorteo_actual', { status: 'inactivo' }); window.__DB__.set('mes_sorteo', 'Diciembre');
