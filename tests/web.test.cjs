@@ -890,6 +890,28 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     check(!(await page.$eval('#listInput', e => e.value)).includes('@Otro'), 'lista: Telegram no pisa lo que el admin está escribiendo');
     await ev(a => { isUserEditingList = false; isAdminLoggedIn = a; }, adminAntes); telegramHtml = null;
   }
+  // Plataformas de los juegos del mes: sin "los sistemas" ni la recomendación
+  {
+    const mensaje = (orden, titulo, disponible, nota) => `La ${orden} opción de juego del mes de Diciembre es :\n\n${titulo}\n\nJuego disponible en ${disponible}\n\n${nota}\n\nDuración del juego según HOW LONG TO BEAT : 5 Horas.`;
+    const casos = await ev(m => [
+      extraerMensual(m[0]), extraerMensual(m[1]), extraerMensual(m[2]), extraerMensual(m[3]),
+      normalizarPlataformas('los sistemas Nintendo Switch, Android y PC Steam. Se Recomienda la version Android que esta en el canal TOP Ports'),
+      normalizarPlataformas('Super Nintendo, Game Boy Advance, Android, PC. Se Recomienda la version que esta en el canal STEAM OS')
+    ], [
+      mensaje('segunda', 'Not a Hero', 'los sistemas Nintendo Switch, Android y PC Steam.', 'Se Recomienda la version Android que esta en el canal TOP Ports Android'),
+      mensaje('primera', 'Legend of Zelda, The : A Link to the Past', 'Super Nintendo, Game Boy Advance, Android, PC.', 'Se Recomienda la version que esta en el canal STEAM OS GAME PARADISE'),
+      mensaje('tercera', 'Metal Slug', 'el sistema neo geo.', ''),
+      mensaje('cuarta', 'Sonic', 'los sistemas switch, ps4 Se Recomienda la de PS4', '')
+    ]);
+    check(casos[0].titulo === 'Not a Hero' && casos[0].plataformas === 'Nintendo Switch, Android y PC Steam', 'plataformas: quita "los sistemas" y la recomendación: ' + casos[0].plataformas);
+    check(casos[1].plataformas === 'Super Nintendo, Game Boy Advance, Android, PC', 'plataformas: sin la recomendación de debajo: ' + casos[1].plataformas);
+    check(casos[2].plataformas === 'neo geo', 'plataformas: sigue quitando "el sistema": ' + casos[2].plataformas);
+    check(casos[3].plataformas === 'switch, ps4', 'plataformas: corta "Se recomienda" aunque no haya punto: ' + casos[3].plataformas);
+    check(casos[4] === 'Nintendo Switch, Android y PC Steam' && casos[5] === 'Super Nintendo, Game Boy Advance, Android, PC', 'plataformas: también se limpian las ya guardadas en Firebase');
+    await ev(() => mostrarJuegosMesYArcade({ juegosMes: [{ titulo: 'Not a Hero', plataformas: 'los sistemas Nintendo Switch, Android y PC Steam. Se Recomienda la version Android' }], juegosArcade: [] }, 'Diciembre'));
+    const texto = await page.$eval('#juegosMesLista', e => e.textContent);
+    check(texto.includes('Nintendo Switch, Android y PC Steam') && !/sistemas|Recomienda/i.test(texto), 'plataformas: en pantalla solo salen los nombres');
+  }
   // Visitor doesn't write Telegram list
   check(!errors.some(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes/.test(x)), 'sin errores JS inesperados: ' + JSON.stringify(errors.filter(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes/.test(x))));
   await browser.close();
