@@ -3,7 +3,7 @@
 Documento de traspaso: qué es el proyecto, cómo funciona, cómo se trabaja en él
 y qué decisiones ha tomado el dueño. Pensado para quien continúe el trabajo
 (una persona u otra sesión de Claude). Estado a 7 de diciembre de 2026
-(`main` = PR #32 fusionado; PR #33 en curso).
+(`main` = PR #33 fusionado; PR #34 en curso).
 
 ## 1. Qué es
 
@@ -185,6 +185,7 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
 | #31 | Panel de admin sin pestañas y con desplegables (al dueño no le gustó; lo deshace el #32). |
 | #32 | Panel de admin: vuelven las pestañas de siempre. En «Programar sorteo», primero el paso de programar (a la vista) y después Tipo, Participantes y Mes, cerrados en desplegables con su resumen a la derecha. En Copias y Ajustes, sus secciones de siempre, cada una en un desplegable cerrado. |
 | #33 | Quitado el botón «📊 Estadísticas antiguas» (ya no hacía falta) y su archivo `datos/estadisticas-antiguas.json`. |
+| #34 | Las listas (ganadores, historial, Hall of Fame) ya no comparan todo el historial cada segundo: se redibujan solo cuando cambian los datos, la búsqueda o al acabar la cuenta atrás. |
 
 ## 8. Decisiones del dueño (no volver a proponer sin motivo)
 

@@ -2006,29 +2006,43 @@
         return historyToRender;
     }
 
+    // Número de versión de cada lista de datos (una lista nueva, un número nuevo)
+    const versionesDeListas = new WeakMap();
+    let siguienteVersionDeLista = 1;
+    function versionDeLista(lista) {
+        if (!lista || typeof lista !== 'object') return 0;
+        if (!versionesDeListas.has(lista)) versionesDeListas.set(lista, siguienteVersionDeLista++);
+        return versionesDeListas.get(lista);
+    }
+
     function refrescarHistorialAntiSpoiler() {
     try {
         let historyToRender = obtenerHistorialVisible();
         let hofToRender = rawHoFItems || [];
 
-        // @Pepe y @pepe son la misma persona: se cuenta sin distinguir mayúsculas
-        // y se muestra el nombre tal como aparece en su victoria más reciente.
-        let mapaConteo = {};
-        historyToRender.forEach(function(item) {
-            if(item && !item.especial && item.user) {
-                const userKey = String(item.user).toLowerCase();
-                if (!mapaConteo[userKey]) mapaConteo[userKey] = { user: item.user, total: 0 };
-                mapaConteo[userKey].total++;
-            }
-        });
-        let winnersCountToRender = Object.values(mapaConteo).sort((a, b) => b.total - a.total);
-
-        const newStateWinners = JSON.stringify({ exp: isWinnersExpanded || listasEnPanel(), list: winnersCountToRender, query: winnersSearchQuery });
-        const newStateHistory = JSON.stringify({ exp: isHistoryExpanded || listasEnPanel(), list: historyToRender, query: historySearchQuery });
-        const newStateHoF = JSON.stringify({ exp: isHoFExpanded || listasEnPanel(), list: hofToRender, query: hofSearchQuery });
+        // Las listas solo se redibujan si algo cambia. En vez de comparar el
+        // historial entero cada segundo (cada sorteo guarda sus participantes y
+        // crece cada mes), se compara qué versión de los datos se ve: Firebase
+        // crea una lista nueva en cada cambio, y lo visible es esa lista o una
+        // parte de ella (sin los sorteos aún por revelar), que se distingue por
+        // cuántos elementos tiene.
+        const versionHist = versionDeLista(rawHistoryItems) + '.' + historyToRender.length;
+        const newStateWinners = JSON.stringify({ exp: isWinnersExpanded || listasEnPanel(), v: versionHist, query: winnersSearchQuery });
+        const newStateHistory = JSON.stringify({ exp: isHistoryExpanded || listasEnPanel(), v: versionHist, query: historySearchQuery });
+        const newStateHoF = JSON.stringify({ exp: isHoFExpanded || listasEnPanel(), v: versionDeLista(rawHoFItems), query: hofSearchQuery });
 
         if (historialCargado && lastRenderedWinnersState !== newStateWinners) {
-            renderWinnersList(winnersCountToRender);
+            // @Pepe y @pepe son la misma persona: se cuenta sin distinguir mayúsculas
+            // y se muestra el nombre tal como aparece en su victoria más reciente.
+            const mapaConteo = {};
+            historyToRender.forEach(function(item) {
+                if(item && !item.especial && item.user) {
+                    const userKey = String(item.user).toLowerCase();
+                    if (!mapaConteo[userKey]) mapaConteo[userKey] = { user: item.user, total: 0 };
+                    mapaConteo[userKey].total++;
+                }
+            });
+            renderWinnersList(Object.values(mapaConteo).sort((a, b) => b.total - a.total));
             lastRenderedWinnersState = newStateWinners;
         }
 

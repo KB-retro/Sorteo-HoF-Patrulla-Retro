@@ -169,6 +169,42 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   await ev(() => { window.__opt = document.querySelector('#historyWinnerSelect option:nth-child(2)'); });
   await page.waitForTimeout(2200);
   check(await ev(() => window.__opt === document.querySelector('#historyWinnerSelect option:nth-child(2)')), 'selector no se reconstruye cada segundo');
+  // Las listas no se redibujan cada segundo, solo cuando cambian los datos
+  await ev(() => { window.__dib = { h: 0, w: 0, f: 0 };
+    const envolver = (n, k) => { const o = window[n]; window[n] = function () { window.__dib[k]++; return o.apply(this, arguments); }; window['__orig_' + n] = o; };
+    envolver('renderHistoryList', 'h'); envolver('renderWinnersList', 'w'); envolver('renderHoFList', 'f'); });
+  await page.waitForTimeout(2300);
+  check(await ev(() => window.__dib.h + window.__dib.w + window.__dib.f === 0), 'listas: no se redibujan cada segundo si nada cambia');
+  await ev(() => window.__DB__.set('historial_ganadores/zz_prueba_redibujo', { user: '@Redibujo', ticket: '7-@Redibujo', fecha: 'Enero 2020', timestamp: 1000 }));
+  await page.waitForTimeout(1300);
+  check(await ev(() => window.__dib.h === 1 && window.__dib.w === 1 && document.getElementById('historyList').textContent.includes('@Redibujo')), 'listas: se redibujan una vez cuando cambia el historial');
+  await ev(() => window.__DB__.set('hall_of_fame_juegos/zz_redibujo', { user: '@Redibujo', total: 1 }));
+  await page.waitForTimeout(1300);
+  check(await ev(() => window.__dib.f === 1), 'listas: el Hall of Fame se redibuja cuando cambia');
+  await ev(() => { window.__DB__.set('historial_ganadores/zz_prueba_redibujo', null); window.__DB__.set('hall_of_fame_juegos/zz_redibujo', null);
+    ['renderHistoryList', 'renderWinnersList', 'renderHoFList'].forEach(n => { window[n] = window['__orig_' + n]; }); });
+  await page.waitForTimeout(300);
+  // Los participantes y boletos siguen al momento cuando cambia la lista
+  {
+    const listaAntes = await db('sorteo_participantes_raw'), editAntes = await ev(() => isUserEditingList);
+    await ev(() => { isUserEditingList = false; window.__DB__.set('sorteo_participantes_raw', '1-@Vivo\n2-@Vivo\n3-@Directo'); });
+    await page.waitForTimeout(300);
+    check(await ev(() => { const t = document.getElementById('participantsListModal').textContent; return t.includes('@Vivo') && t.includes('@Directo'); }), 'listas: los participantes se actualizan al momento');
+    await ev(g => { window.__DB__.set('sorteo_participantes_raw', g.l); isUserEditingList = g.e; }, { l: listaAntes, e: editAntes });
+    await page.waitForTimeout(300);
+  }
+  // Sin cambios en los datos, el ganador nuevo aparece solo al acabar la cuenta atrás
+  {
+    const actualAntes = await db('sorteo_actual');
+    await ev(() => { const t = Date.now(); window.__DB__.set('sorteo_actual', { ganador: { user: '@Oculto', ticket: '5-@Oculto' }, timestamp: t, revealAt: t + 2000, mesPremio: 'Octubre 2026', rawLines: 'x' });
+      window.__DB__.set('historial_ganadores/zz_oculto', { user: '@Oculto', ticket: '5-@Oculto', fecha: 'Octubre 2026', timestamp: t }); });
+    await page.waitForTimeout(800);
+    check(!(await page.$eval('#historyList', e => e.textContent)).includes('@Oculto'), 'listas: el ganador no sale antes de la cuenta atrás');
+    await page.waitForTimeout(2500);
+    check((await page.$eval('#historyList', e => e.textContent)).includes('@Oculto'), 'listas: el ganador sale solo al acabar la cuenta atrás');
+    await ev(a => { window.__DB__.set('historial_ganadores/zz_oculto', null); window.__DB__.set('sorteo_actual', a); }, actualAntes);
+    await page.waitForTimeout(300);
+  }
 
   // Corregir mes
   const key = await ev(() => document.querySelector('#historyWinnerSelect option:nth-child(2)').value);
