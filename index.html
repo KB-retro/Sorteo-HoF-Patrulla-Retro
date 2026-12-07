@@ -2961,6 +2961,61 @@
         return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
     }
 
+    // Plataformas conocidas: [expresión, nombre con el que se muestra].
+    const SISTEMAS_CONOCIDOS = [
+        ["(?:nintendo )?switch 2", "Nintendo Switch 2"],
+        ["(?:nintendo )?switch", "Nintendo Switch"],
+        ["game ?boy advance|gba", "Game Boy Advance"],
+        ["game ?boy color|gbc", "Game Boy Color"],
+        ["game ?boy", "Game Boy"],
+        ["super nintendo|super nes|super famicom", "Super Nintendo"],
+        ["snes", "SNES"],
+        ["nintendo 64|n64", "Nintendo 64"],
+        ["(?:nintendo )?3ds", "Nintendo 3DS"],
+        ["nintendo ds|ds", "Nintendo DS"],
+        ["nes|famicom", "NES"],
+        ["wii ?u", "Wii U"],
+        ["wii", "Wii"],
+        ["game ?cube|ngc", "GameCube"],
+        ["game ?gear", "Game Gear"],
+        ["master ?system", "Master System"],
+        ["mega ?drive|genesis", "Mega Drive"],
+        ["mega ?cd|sega ?cd", "Mega CD"],
+        ["32x", "32X"],
+        ["(?:sega )?saturn", "Sega Saturn"],
+        ["dreamcast", "Dreamcast"],
+        ["neo ?geo pocket(?: color)?", "Neo Geo Pocket"],
+        ["neo ?geo", "Neo Geo"],
+        ["pc ?engine|turbo ?grafx(?: ?16)?", "PC Engine"],
+        ["playstation ?([1-5])", "PlayStation $1"],
+        ["playstation|psx|ps1|psone", "PlayStation"],
+        ["ps ?([2-5])", "PS$1"],
+        ["ps ?vita|vita", "PS Vita"],
+        ["psp", "PSP"],
+        ["xbox series(?: [xs])?", "Xbox Series"],
+        ["xbox one", "Xbox One"],
+        ["xbox 360", "Xbox 360"],
+        ["xbox", "Xbox"],
+        ["steam ?deck", "Steam Deck"],
+        ["steam", "Steam"],
+        ["pc", "PC"],
+        ["android", "Android"],
+        ["ios", "iOS"],
+        ["mac ?os|mac", "macOS"],
+        ["linux", "Linux"],
+        ["msx ?2?", "MSX"],
+        ["amiga", "Amiga"],
+        ["commodore 64|c64", "Commodore 64"],
+        ["zx spectrum|spectrum", "ZX Spectrum"],
+        ["amstrad(?: cpc)?", "Amstrad CPC"],
+        ["atari ?2600", "Atari 2600"],
+        ["(?:atari )?lynx", "Atari Lynx"],
+        ["mame", "MAME"],
+        ["arcade", "Arcade"]
+    ];
+    // Busca cualquiera de ellas como palabra completa (admite espacios o guiones).
+    const REGEX_SISTEMAS = new RegExp("\\b(?:" + SISTEMAS_CONOCIDOS.map(([r]) => r.replace(/ \?/g, "[\\s-]*").replace(/ /g, "[\\s-]+")).join("|") + ")\\b", "gi");
+
     // Normaliza el nombre de los sistemas/plataformas para que en pantalla
     // salgan solo las plataformas, sin textos como "los sistemas" ni la
     // recomendación que a veces va detrás ("Se recomienda la versión…").
@@ -2979,37 +3034,16 @@
         s = s.split(/\.\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/)[0].split(/\s+se\s+recomienda\b/i)[0];
         s = s.replace(/^[.\s]+|[.\s]+$/g, "").trim();
 
-        // Nombres conocidos: los dejamos con su denominación correcta.
-        const sistemas = [
-            [/\bgame\s*boy\s*advance\b/ig, "Game Boy Advance"],
-            [/\bgame\s*boy\s*color\b/ig, "Game Boy Color"],
-            [/\bgame\s*boy\b/ig, "Game Boy"],
-            [/\bsuper\s*nintendo\b/ig, "Super Nintendo"],
-            [/\bnintendo\s*64\b/ig, "Nintendo 64"],
-            [/\bnintendo\s*ds\b/ig, "Nintendo DS"],
-            [/\bnintendo\s*3ds\b/ig, "Nintendo 3DS"],
-            [/\bnintendo\s*switch\b/ig, "Nintendo Switch"],
-            [/\bnes\b/ig, "NES"],
-            [/\bsnes\b/ig, "SNES"],
-            [/\bgame\s*gear\b/ig, "Game Gear"],
-            [/\bmaster\s*system\b/ig, "Master System"],
-            [/\bmega\s*drive\b/ig, "Mega Drive"],
-            [/\bsega\s*saturn\b/ig, "Sega Saturn"],
-            [/\bdreamcast\b/ig, "Dreamcast"],
-            [/\bplaystation\s*2\b/ig, "PlayStation 2"],
-            [/\bplaystation\s*3\b/ig, "PlayStation 3"],
-            [/\bplaystation\s*4\b/ig, "PlayStation 4"],
-            [/\bplaystation\b/ig, "PlayStation"],
-            [/\bpsp\b/ig, "PSP"],
-            [/\bps\s*vita\b/ig, "PS Vita"],
-            [/\bxbox\s*360\b/ig, "Xbox 360"],
-            [/\bxbox\b/ig, "Xbox"],
-            [/\bpc\b/ig, "PC"],
-            [/\barcade\b/ig, "Arcade"]
-        ];
-
-        sistemas.forEach(([regex, nombre]) => {
-            s = s.replace(regex, nombre);
+        // Nombres conocidos: se escriben siempre igual ("switch" → "Nintendo
+        // Switch", "ps4" → "PS4"…). Se hace en una sola pasada, de más largo a
+        // más corto, para que "Nintendo Switch" no acabe en "Nintendo Nintendo Switch".
+        s = s.replace(REGEX_SISTEMAS, function(texto) {
+            const limpio = texto.toLowerCase().replace(/[\s-]+/g, " ");
+            for (const [regex, nombre] of SISTEMAS_CONOCIDOS) {
+                const m = limpio.match(new RegExp("^(?:" + regex + ")$", "i"));
+                if (m) return nombre.replace("$1", m[1] || "");
+            }
+            return texto;
         });
 
         return s;

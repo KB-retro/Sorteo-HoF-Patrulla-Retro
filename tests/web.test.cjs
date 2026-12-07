@@ -905,8 +905,10 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     ]);
     check(casos[0].titulo === 'Not a Hero' && casos[0].plataformas === 'Nintendo Switch, Android y PC Steam', 'plataformas: quita "los sistemas" y la recomendación: ' + casos[0].plataformas);
     check(casos[1].plataformas === 'Super Nintendo, Game Boy Advance, Android, PC', 'plataformas: sin la recomendación de debajo: ' + casos[1].plataformas);
-    check(casos[2].plataformas === 'neo geo', 'plataformas: sigue quitando "el sistema": ' + casos[2].plataformas);
-    check(casos[3].plataformas === 'switch, ps4', 'plataformas: corta "Se recomienda" aunque no haya punto: ' + casos[3].plataformas);
+    check(casos[2].plataformas === 'Neo Geo', 'plataformas: sigue quitando "el sistema": ' + casos[2].plataformas);
+    check(casos[3].plataformas === 'Nintendo Switch, PS4', 'plataformas: corta "Se recomienda" aunque no haya punto: ' + casos[3].plataformas);
+    const bonitos = await ev(() => ['gameboy, gba, n64, 3ds, ds', 'playstation 2, psx, ps5, ps vita', 'neogeo, mega-drive, pc engine', 'Switch 2 y Nintendo Switch 2', 'las consolas: Wii U, wii, gamecube'].map(normalizarPlataformas));
+    check(JSON.stringify(bonitos) === JSON.stringify(['Game Boy, Game Boy Advance, Nintendo 64, Nintendo 3DS, Nintendo DS', 'PlayStation 2, PlayStation, PS5, PS Vita', 'Neo Geo, Mega Drive, PC Engine', 'Nintendo Switch 2 y Nintendo Switch 2', 'Wii U, Wii, GameCube']), 'plataformas: nombres bien escritos y sin duplicar "Nintendo": ' + JSON.stringify(bonitos));
     check(casos[4] === 'Nintendo Switch, Android y PC Steam' && casos[5] === 'Super Nintendo, Game Boy Advance, Android, PC', 'plataformas: también se limpian las ya guardadas en Firebase');
     await ev(() => mostrarJuegosMesYArcade({ juegosMes: [{ titulo: 'Not a Hero', plataformas: 'los sistemas Nintendo Switch, Android y PC Steam. Se Recomienda la version Android' }], juegosArcade: [] }, 'Diciembre'));
     const texto = await page.$eval('#juegosMesLista', e => e.textContent);
