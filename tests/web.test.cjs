@@ -69,12 +69,16 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   // El panel es una ventana encima de la web, con pestañas
   check(await ev(() => { const r = document.getElementById('adminPanel').getBoundingClientRect(); return getComputedStyle(document.getElementById('adminPanel')).position === 'fixed' && r.top <= 25 && r.bottom >= innerHeight - 25 && document.documentElement.classList.contains('admin-abierto'); }), 'panel: se abre como ventana encima de la web');
   check(!(await page.isVisible('#irAlPanelBtn')), 'panel: con la ventana abierta no hace falta el botón flotante');
-  check(await page.isVisible('.admin-programar') && !(await page.isVisible('#backupSettingsWrapper')) && !(await page.isVisible('#advancedSettingsWrapper')), 'panel: empieza en la pestaña "Programar sorteo"');
-  await page.click('.admin-tab[data-atab="copias"]'); await page.waitForTimeout(100);
-  check(await page.isVisible('#backupSettingsWrapper') && !(await page.isVisible('.admin-programar')) && !(await page.isVisible('#advancedSettingsWrapper')) && await ev(() => document.querySelector('.admin-tab[data-atab="copias"]').getAttribute('aria-selected') === 'true'), 'panel: pestaña "Copias de seguridad"');
-  await page.click('.admin-tab[data-atab="ajustes"]'); await page.waitForTimeout(100);
-  check(await page.isVisible('#advancedSettingsWrapper') && !(await page.isVisible('#backupSettingsWrapper')) && !(await page.isVisible('.admin-programar')), 'panel: pestaña "Ajustes avanzados"');
-  await page.click('.admin-tab[data-atab="programar"]'); await page.waitForTimeout(100);
+  // Orden del panel: primero "Programar sorteo" (abierto); después, plegados, tipo, lista, mes, copias y ajustes
+  check(await ev(() => [...document.querySelectorAll('#adminPanel .paso-principal, #adminPanel details.admin-desplegable')].map(e => e.id || 'programar').join(',')) === 'programar,bloqueTipo,bloqueLista,bloqueMes,bloqueCopias,bloqueAjustes', 'panel: primero Programar sorteo; luego tipo, lista, mes, copias y ajustes');
+  check(await page.isVisible('.paso-principal .admin-btn') && await ev(() => [...document.querySelectorAll('#adminPanel details.admin-desplegable')].every(d => !d.open)) && !(await page.isVisible('#listInput')) && !(await page.isVisible('#backupSettingsWrapper')), 'panel: todo plegado salvo Programar sorteo');
+  await page.waitForTimeout(300);
+  check(await ev(() => { const r = document.getElementById('resumenProgramar').textContent, l = document.getElementById('resumenLista').textContent, m = document.getElementById('resumenMes').textContent; return /Se sorteará entre \d+ participantes?/.test(r) && /\d+ participantes?/.test(l) && r.includes(m) && m.length > 0; }), 'panel: resumen de lo que se va a sortear y de cada desplegable');
+  await page.click('#bloqueLista > summary'); await page.waitForTimeout(100);
+  check(await page.isVisible('#listInput'), 'panel: al abrir "Lista de participantes" se ve la lista');
+  await page.click('#bloqueLista > summary'); await page.click('#bloqueCopias > summary'); await page.waitForTimeout(100);
+  check(await page.isVisible('#backupSettingsWrapper') && !(await page.isVisible('#advancedSettingsWrapper')), 'panel: desplegable de copias de seguridad');
+  await page.click('#bloqueCopias > summary'); await page.waitForTimeout(100);
   // Cerrar la ventana no cierra el modo admin; el botón flotante la vuelve a abrir
   await page.click('.admin-cerrar'); await page.waitForTimeout(100);
   check(!(await page.isVisible('#adminPanel')) && await ev(() => isAdminLoggedIn) && await page.isVisible('#irAlPanelBtn') && !(await ev(() => document.documentElement.classList.contains('admin-abierto'))), 'panel: "Cerrar panel" la quita de en medio y se sigue como admin');
@@ -459,14 +463,12 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   check(await ev(() => !document.documentElement.classList.contains('sin-crt') && getComputedStyle(document.body, '::after').display !== 'none' && localStorage.getItem('efectoCRT') === 'si'), 'CRT: y las vuelve a poner');
   const columnas = await ev(() => { const a = document.querySelector('.col-principal').getBoundingClientRect(), b = document.querySelector('.col-listas').getBoundingClientRect(); return b.left >= a.right && Math.abs(a.top - b.top) < 5; });
   check(columnas, 'PC: dos columnas lado a lado');
-  // Panel de admin: en PC, los pasos en dos columnas con la lista a la derecha
-  await ev(() => { if (!isAdminLoggedIn) abrirPanelAdmin(); else irAlPanelAdmin(); seleccionarPestanaAdmin('programar'); });
+  // Panel de admin: al marcar Sorteo Especial, el resumen lo avisa
+  await ev(() => { if (!isAdminLoggedIn) abrirPanelAdmin(); else irAlPanelAdmin(); });
   await page.waitForTimeout(300);
-  const panelOk = await ev(() => {
-    const pasos = [...document.querySelectorAll('#adminPanel .admin-programar > .paso')].map(p => p.getBoundingClientRect());
-    return pasos.length === 4 && pasos[1].left >= pasos[0].right && Math.abs(pasos[1].top - pasos[0].top) < 2 && pasos[2].top >= pasos[0].bottom && pasos[3].top >= pasos[2].bottom && Math.abs(pasos[2].left - pasos[0].left) < 2;
-  });
-  check(panelOk, 'PC: en el panel, los pasos en dos columnas con la lista de participantes a la derecha');
+  await ev(() => { const c = document.getElementById('pruebaCheckbox'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  check(await ev(() => document.getElementById('resumenProgramar').textContent.includes('Tirada de prueba') && document.getElementById('resumenTipo').classList.contains('aviso-prueba')), 'panel: el resumen avisa de la tirada de prueba aunque el tipo esté plegado');
+  await ev(() => { const c = document.getElementById('pruebaCheckbox'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
   await ev(() => minimizarPanelAdmin());
   check(await ev(() => { const h = document.getElementById('mainTitle'); return h.textContent === 'Hall of Fame Patrulla Retro' && h.getBoundingClientRect().height < 40; }), 'PC: título sin mes ni emojis, en una línea');
   await ev(() => seleccionarPestanaListas('ganadores'));
