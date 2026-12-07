@@ -810,7 +810,7 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   {
     const saAntes = await db('sorteo_actual'); const privAntes = await db('sorteo_privado'); const hofAntes = await db('hall_of_fame_juegos');
     const intentar = (o) => ev(async (o) => {
-      window.__confirms = []; const okOrig = window.confirm; window.confirm = m => { window.__confirms.push(m); return false; };
+      window.__confirms = []; const okOrig = window.confirm; window.confirm = m => { window.__confirms.push(m); return !!o.aceptar; };
       document.getElementById('pruebaCheckbox').checked = false;
       document.getElementById('specialDrawCheckbox').checked = o.especial;
       document.getElementById('specialPrizeInput').value = o.especial ? 'Mando retro' : '';
@@ -828,12 +828,16 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     let conf = await intentar({ especial: true, hora: '21:00' });
     check(conf.length === 1 && conf[0].includes('SORTEO ESPECIAL') && conf[0].includes('Mando retro') && conf[0].includes('desmarca'), 'especial: al programar un Sorteo Especial se pide confirmación con el premio ' + JSON.stringify(conf));
     check((await db('sorteo_actual')).status === 'inactivo', 'especial: si se cancela, no se programa nada');
-    conf = await intentar({ especial: false, hora: '21:00' });
-    check(conf.length === 0 && (await db('sorteo_actual')).status === 'programado', 'especial: un sorteo normal se programa sin pregunta extra');
+    conf = await intentar({ especial: false, hora: '21:00', aceptar: true });
+    check(conf.length === 1 && conf[0].includes('RESUMEN') && conf[0].includes('Sorteo normal') && !conf[0].includes('ESPECIAL') && (await db('sorteo_actual')).status === 'programado', 'especial: un sorteo normal solo pide confirmar el resumen, sin aviso de Especial');
     conf = await intentar({ especial: true, hora: '22:00' });
     check(conf.length === 1 && conf[0].includes('Ya hay un sorteo programado') && conf[0].includes('SORTEO ESPECIAL'), 'especial: al sustituir un sorteo también avisa de que será Especial');
     conf = await intentar({ especial: true, hora: '' });
     check(conf.length === 1 && conf[0].includes('de inmediato') && conf[0].includes('SORTEO ESPECIAL'), 'especial: el sorteo inmediato también avisa de que será Especial');
+    // Resumen antes de programar: participantes, boletos y Lista Negra
+    const res = await ev(() => resumenAntesDeSortear('1-@Ana\n2-@Beto\n3-@ana\n4-@Caro', '@beto\n@nadie', false));
+    check(res.includes('3 participantes') && res.includes('4 boletos') && res.includes('Lista Negra (no pueden ganar): @Beto') && res.includes('Sorteo normal'), 'resumen: cuenta participantes, boletos y avisa de quién está en la Lista Negra: ' + res);
+    check((await ev(() => resumenAntesDeSortear('1-@Ana', '', true))).includes('Nadie de la lista está en la Lista Negra'), 'resumen: sin nadie de la Lista Negra lo dice');
     await ev(g => { window.__DB__.set('sorteo_actual', g.sa); window.__DB__.set('sorteo_privado', g.priv); window.__DB__.set('hall_of_fame_juegos', g.hof); }, { sa: saAntes, priv: privAntes, hof: hofAntes });
     await page.waitForTimeout(300);
   }

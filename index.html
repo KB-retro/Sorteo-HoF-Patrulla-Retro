@@ -5038,6 +5038,24 @@
         alert("🧹 Todo ha sido borrado y reiniciado de fábrica.");
     }
 
+    // Resumen de lo que se va a sortear: participantes, boletos, quién de la
+    // lista está en la Lista Negra y si es un Sorteo Especial.
+    function resumenAntesDeSortear(rawLines, rawBlacklist, sorteoEspecial) {
+        const { boletosPorUsuario, totalBoletosValidos } = contarBoletos(rawLines);
+        const usuarios = Object.keys(boletosPorUsuario);
+        // Igual que en la tirada: la Lista Negra se compara sin distinguir mayúsculas.
+        const negra = String(rawBlacklist || '').split('\n').map(u => u.trim().toLowerCase()).filter(Boolean);
+        const enNegra = usuarios.filter(u => negra.includes(u.toLowerCase()));
+        return [
+            '📋 RESUMEN',
+            '👥 ' + usuarios.length + (usuarios.length === 1 ? ' participante' : ' participantes') + ' · 🎟️ ' + totalBoletosValidos + (totalBoletosValidos === 1 ? ' boleto' : ' boletos'),
+            enNegra.length
+                ? '⛔ En la Lista Negra (no pueden ganar): ' + enNegra.join(', ')
+                : '⛔ Nadie de la lista está en la Lista Negra',
+            sorteoEspecial ? '🎁 Sorteo ESPECIAL' : '🏆 Sorteo normal'
+        ].join('\n');
+    }
+
     function obtenerMesPremioCompleto(mesNombre, fechaReferencia) {
         const fecha = fechaReferencia instanceof Date ? fechaReferencia : new Date(fechaReferencia || Date.now());
         if (!mesNombre) return `${nombresMeses[fecha.getMonth()]} ${fecha.getFullYear()}`;
@@ -5080,6 +5098,9 @@
         const avisoEspecial = sorteoEspecial
             ? "🎁 ATENCIÓN: será un SORTEO ESPECIAL (premio: " + premioEspecial + ").\nSi debe ser un sorteo normal, cancela y desmarca la casilla «🎁 Sorteo Especial»."
             : "";
+        // Resumen para revisar antes de sortear o programar (no en las pruebas).
+        const resumen = esPrueba ? "" : resumenAntesDeSortear(rawLines, rawBlacklist, sorteoEspecial);
+        const avisos = [resumen, avisoEspecial].filter(Boolean).join("\n\n");
 
         // Primero leemos el sorteo actual: si ya había uno programado, sus juegos
         // ya se sumaron al Hall of Fame y hay que restarlos para no duplicarlos.
@@ -5100,7 +5121,7 @@
                     : "";
                 if (!confirm(esPrueba
                     ? "🧪 No has elegido hora: la TIRADA DE PRUEBA se hará de inmediato (solo la veis los admins). ¿Continuar?"
-                    : "No has elegido hora: el sorteo se realizará de inmediato, ¿Continuar?" + avisoSustituir + (avisoEspecial ? "\n\n" + avisoEspecial : ""))) return;
+                    : "No has elegido hora: el sorteo se realizará de inmediato, ¿Continuar?" + avisoSustituir + (avisos ? "\n\n" + avisos : ""))) return;
                 detenerTragaperras();
                 mostrarRecreativa(true);
                 const slotStatus = document.getElementById('slotStatus');
@@ -5152,8 +5173,8 @@
                 }).then(() => alert("🧪 Tirada de prueba programada para el " + textoFecha + ". Solo la veréis los admins."));
             }
             if (actual && actual.status === 'programado') {
-                if (!confirm('Ya hay un sorteo programado. ¿Sustituirlo por uno nuevo el ' + textoFecha + '?' + (avisoEspecial ? '\n\n' + avisoEspecial : ''))) return;
-            } else if (avisoEspecial && !confirm(avisoEspecial + '\n\n¿Programarlo para el ' + textoFecha + '?')) return;
+                if (!confirm('Ya hay un sorteo programado. ¿Sustituirlo por uno nuevo el ' + textoFecha + '?' + (avisos ? '\n\n' + avisos : ''))) return;
+            } else if (!confirm('¿Programar el sorteo para el ' + textoFecha + '?\n\n' + avisos)) return;
 
             // La lista negra va en "sorteo_privado" (solo admins y Worker), con el
             // targetTime para que el Worker sepa que es la de este sorteo.
