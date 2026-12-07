@@ -3,7 +3,7 @@
 Documento de traspaso: qué es el proyecto, cómo funciona, cómo se trabaja en él
 y qué decisiones ha tomado el dueño. Pensado para quien continúe el trabajo
 (una persona u otra sesión de Claude). Estado a 7 de diciembre de 2026
-(`main` = PR #27 fusionado; PR #28 en curso).
+(`main` = PR #28 fusionado; PR #29 en curso: rediseño).
 
 ## 1. Qué es
 
@@ -181,6 +181,7 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
 | #26 | Juegos del mes: solo las plataformas (sin «los sistemas» ni la recomendación). |
 | #27 | Plataformas bien escritas, duración de HowLongToBeat, corrección manual de la lista que no se pierde, avisos claros si falla el Hall of Fame, HoF manual sin 0 ni negativos, resumen antes de programar y botón de estadísticas antiguas. |
 | #28 | En horizontal en pantallas bajas (móvil girado, Odin), la cabecera centrada más pequeña para ver el sorteo sin bajar. |
+| #29 | Rediseño: distribución para cada pantalla (dos columnas en horizontal y consolas, recreativa ajustada al alto en Steam Deck y portátiles, todo en proporción en 2K/4K/21:9), listas en pestañas dentro de un panel del alto de la pantalla, panel de admin como ventana con pestañas y estilo «recreativa de neón». |
 
 ## 8. Decisiones del dueño (no volver a proponer sin motivo)
 
@@ -193,12 +194,16 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
   (La corrección manual de la lista ya no se pierde al abrir el panel: PR #27.)
 - **Avisos de error al chat de admins** (`TELEGRAM_ADMIN_CHAT_ID`): se dejan
   como están, sin configurar; ni quitarlos ni mandarlos a otro chat.
-- **Cabecera en horizontal**: rechazada la versión con el logo a la izquierda (descentrada). Aprobada la versión centrada y más pequeña (PR #28).
+- **Cabecera en horizontal**: rechazada la versión con el logo a la izquierda (descentrada). Aprobada la versión centrada y más pequeña (PR #28); en el PR #29 se mantiene centrada, con el buscador y «Lista de Participantes» en una fila.
+- **Rediseño (PR #29)**, aprobado con maquetas en 18 pantallas:
+  - estilo **«recreativa de neón»** (elegido frente a «menú de consola de 16 bits»);
+  - las listas no estiran la página: en PC y en horizontal van en pestañas dentro de un panel del alto de la pantalla y se desplazan dentro;
+  - el panel de admin es una **ventana con pestañas** (Programar sorteo, Copias de seguridad, Ajustes avanzados). «Cerrar panel»/Escape solo la apartan: se sigue en modo admin (borrar del historial, tiradas de prueba) y el botón flotante «Panel» la reabre. Salir del modo admin: 3 clics en el logo o «Cerrar sesión».
 - **Repositorio de la web público** (lo necesita GitHub Pages gratis); el de
   copias es privado.
 - **Cuenta de servicio de Firebase** (en vez de `FIREBASE_SECRET`): descartada.
 - **Diseño PC** con bloque principal arriba a todo el ancho: rechazado; se
-  mantiene sorteo a la izquierda y listas a la derecha, panel de admin a todo el ancho.
+  mantiene sorteo a la izquierda y listas a la derecha.
 - Los Sorteos Especiales **sí** tienen grupo Arcade (web y Telegram) y también
   disparan el cambio de mes automático.
 
