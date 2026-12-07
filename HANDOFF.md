@@ -3,7 +3,7 @@
 Documento de traspaso: qué es el proyecto, cómo funciona, cómo se trabaja en él
 y qué decisiones ha tomado el dueño. Pensado para quien continúe el trabajo
 (una persona u otra sesión de Claude). Estado a 7 de diciembre de 2026
-(`main` = PR #31 fusionado; PR #32 en curso).
+(`main` = PR #32 fusionado; PR #33 en curso).
 
 ## 1. Qué es
 
@@ -48,7 +48,6 @@ Telegram ──POST /telegram──> Worker: fotos que mencionan a @M_1_c_h_3_l
 | `firebase/reglas-database.json` | Reglas de Firebase (se pegan a mano en la consola). |
 | `fuentes/` | Fuente pixel art del título (Press Start 2P, licencia OFL). |
 | `manifest.webmanifest`, `icono-*.png` | App instalable (PWA). |
-| `datos/estadisticas-antiguas.json` | Participantes y grupo Arcade de los sorteos de agosto–octubre de 2026 (sacados de las copias) para el botón «Completar estadísticas antiguas». |
 | `tests/` | Pruebas automáticas (ver §6). |
 | `.github/workflows/pruebas.yml` | Ejecuta las pruebas en cada PR y en cada push a `main`. |
 
@@ -185,6 +184,7 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
 | #30 | Listas enteras en PC y en horizontal (sin «Ver todo»), con el panel a la altura de la columna del sorteo; botón de recoger fijo en el móvil; botón «📺 CRT» para quitar las líneas de barrido. |
 | #31 | Panel de admin sin pestañas y con desplegables (al dueño no le gustó; lo deshace el #32). |
 | #32 | Panel de admin: vuelven las pestañas de siempre. En «Programar sorteo», primero el paso de programar (a la vista) y después Tipo, Participantes y Mes, cerrados en desplegables con su resumen a la derecha. En Copias y Ajustes, sus secciones de siempre, cada una en un desplegable cerrado. |
+| #33 | Quitado el botón «📊 Estadísticas antiguas» (ya no hacía falta) y su archivo `datos/estadisticas-antiguas.json`. |
 
 ## 8. Decisiones del dueño (no volver a proponer sin motivo)
 
@@ -223,5 +223,5 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
   PR #22 la confirmación avisa claramente de que será Especial.
 - Tras fusionar el PR #27: pegar en Firebase las reglas de
   `firebase/reglas-database.json` (nodo nuevo `sorteo_participantes_correccion`;
-  sin ellas todo funciona como antes) y pulsar una vez en el panel
-  «📊 Completar estadísticas antiguas» (Copias de Seguridad).
+  sin ellas todo funciona como antes). El botón «📊 Completar estadísticas antiguas»
+  se quitó en el PR #33 porque ya no hacía falta.
