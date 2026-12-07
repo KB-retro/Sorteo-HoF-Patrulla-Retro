@@ -3,7 +3,7 @@
 Documento de traspaso: qué es el proyecto, cómo funciona, cómo se trabaja en él
 y qué decisiones ha tomado el dueño. Pensado para quien continúe el trabajo
 (una persona u otra sesión de Claude). Estado a 7 de diciembre de 2026
-(`main` = PR #30 fusionado; PR #31 en curso).
+(`main` = PR #31 fusionado; PR #32 en curso).
 
 ## 1. Qué es
 
@@ -183,7 +183,8 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
 | #28 | En horizontal en pantallas bajas (móvil girado, Odin), la cabecera centrada más pequeña para ver el sorteo sin bajar. |
 | #29 | Rediseño: distribución para cada pantalla (dos columnas en horizontal y consolas, recreativa ajustada al alto en Steam Deck y portátiles, todo en proporción en 2K/4K/21:9), listas en pestañas dentro de un panel del alto de la pantalla, panel de admin como ventana con pestañas y estilo «recreativa de neón». |
 | #30 | Listas enteras en PC y en horizontal (sin «Ver todo»), con el panel a la altura de la columna del sorteo; botón de recoger fijo en el móvil; botón «📺 CRT» para quitar las líneas de barrido. |
-| #31 | Panel de admin más claro: sin pestañas; primero «Programar sorteo» (siempre abierto, con resumen de participantes, boletos, tipo y mes) y debajo desplegables cerrados: Tipo de sorteo, Lista, Mes, Copias de seguridad y Ajustes avanzados, cada uno con su resumen a la derecha. |
+| #31 | Panel de admin sin pestañas y con desplegables (al dueño no le gustó; lo deshace el #32). |
+| #32 | Panel de admin: vuelven las pestañas de siempre. En «Programar sorteo», primero el paso de programar (a la vista) y después Tipo, Participantes y Mes, cerrados en desplegables con su resumen a la derecha. En Copias y Ajustes, sus secciones de siempre, cada una en un desplegable cerrado. |
 
 ## 8. Decisiones del dueño (no volver a proponer sin motivo)
 
@@ -201,7 +202,7 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
   - estilo **«recreativa de neón»** (elegido frente a «menú de consola de 16 bits»);
   - las listas no estiran la página: en PC y en horizontal van en pestañas dentro de un panel que acaba a la misma altura que la columna del sorteo (como mucho, el alto de la pantalla); se ven enteras, sin «Ver todo», y se desplazan dentro. En el móvil en vertical siguen los 3 primeros con «Ver todo» (el botón de recoger queda fijo encima de la barra);
   - (PR #30) botón «📺 CRT» arriba a la derecha para quitar las líneas de barrido (legibilidad); se recuerda en cada navegador;
-  - el panel de admin es una **ventana** (PR #31: sin pestañas, que confundían). Arriba «Programar sorteo», siempre abierto, porque es lo que más se usa; debajo, en desplegables cerrados y en este orden: Tipo de sorteo, Lista de participantes, Mes (lo último), Copias de seguridad y Ajustes avanzados. «Cerrar panel»/Escape solo la apartan: se sigue en modo admin (borrar del historial, tiradas de prueba) y el botón flotante «Panel» la reabre. Salir del modo admin: 3 clics en el logo o «Cerrar sesión».
+  - el panel de admin es una **ventana con pestañas** (Programar sorteo, Copias de seguridad, Ajustes avanzados). No quitar las pestañas (se probó en el PR #31 y no gustó). Dentro de «Programar sorteo»: 1 Programar sorteo (siempre a la vista), 2 Tipo, 3 Participantes, 4 Mes, cerrados. En Copias y Ajustes, cada sección en un desplegable cerrado. «Cerrar panel»/Escape solo la apartan: se sigue en modo admin (borrar del historial, tiradas de prueba) y el botón flotante «Panel» la reabre. Salir del modo admin: 3 clics en el logo o «Cerrar sesión».
 - **Repositorio de la web público** (lo necesita GitHub Pages gratis); el de
   copias es privado.
 - **Cuenta de servicio de Firebase** (en vez de `FIREBASE_SECRET`): descartada.
