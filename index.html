@@ -1080,6 +1080,23 @@
             .admin-panel > h2, .admin-panel > .admin-usuario, .admin-panel > #adminDrawError { grid-column: 1 / -1; }
             .admin-panel > .admin-section { margin-bottom: 0; }
         }
+
+        /* Horizontal en pantallas bajas (móvil girado, Odin): la misma cabecera
+           centrada, pero más pequeña, para que el sorteo se vea sin bajar. */
+        @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+            body { padding-top: 6px; padding-bottom: 48px; }
+            .cabecera { gap: 3px; }
+            .header-logo { max-width: 78px; margin: 0 auto; }
+            #mainTitle { font-size: 1rem; margin: 2px 0 4px; line-height: 1.3; }
+            .estado-sorteo { margin: 0 auto 2px; font-size: .82rem; padding: 4px 12px; }
+            .buscador-global { margin: 3px auto 2px; }
+            .buscador-global input { padding: 7px 14px; }
+            .top-prob-btn-container { margin-bottom: 2px; }
+            .top-prob-btn { padding: 7px 16px; font-size: .9rem; }
+            .barra-accesos button { flex-direction: row; justify-content: center; gap: 6px; padding: 4px; }
+            .barra-accesos span { font-size: 1rem; }
+            .ir-al-panel { bottom: 52px; }
+        }
     </style>
 </head>
 <body>

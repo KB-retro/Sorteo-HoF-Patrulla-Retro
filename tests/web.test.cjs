@@ -1011,6 +1011,18 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     check(await ev(() => window.__pedidos2) === 1, 'duración: con el formato nuevo no se vuelve a pedir a Telegram');
     await ev(g => { obtenerJuegosMesYArcade = window.__orig2; window.__DB__.set('juegos_proximo_sorteo', g.jp); window.__DB__.set('mes_sorteo', g.mes); }, guardado);
   }
+  // Cabecera más pequeña (y centrada) en horizontal en pantallas bajas
+  {
+    const tam = await page.viewportSize();
+    const medir = () => page.evaluate(() => { const c = document.querySelector('.cabecera').getBoundingClientRect(), l = document.querySelector('.header-logo').getBoundingClientRect();
+      return { alto: c.height, logo: l.width, centro: Math.abs((l.left + l.width / 2) - (c.left + c.width / 2)) }; });
+    await page.setViewportSize({ width: 915, height: 412 }); await page.waitForTimeout(200);
+    const h = await medir();
+    check(h.alto < 240 && h.logo <= 78 && h.centro < 2, 'horizontal: cabecera más baja y el logo sigue centrado (' + Math.round(h.alto) + ' px)');
+    await page.setViewportSize({ width: 412, height: 915 }); await page.waitForTimeout(200);
+    check((await medir()).logo > 78, 'vertical: la cabecera no cambia');
+    await page.setViewportSize(tam);
+  }
   // Visitor doesn't write Telegram list
   check(!errors.some(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes|Error actualizando el Hall of Fame/.test(x)), 'sin errores JS inesperados: ' + JSON.stringify(errors.filter(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes|Error actualizando el Hall of Fame/.test(x))));
   await browser.close();
