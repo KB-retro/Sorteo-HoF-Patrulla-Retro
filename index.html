@@ -1914,23 +1914,49 @@
     // ============================================================
     //  FUNCIONES DE FIREBASE (Participantes y HoF)
     // ============================================================
-    // La lista de Telegram es la más reciente. Si la primera lectura de Firebase
-    // llega después que ella, no la pisa (Firebase puede tener una lista vieja
-    // si el admin no ha entrado desde el último mensaje); los cambios
-    // posteriores de Firebase sí se muestran.
+    // Qué lista de participantes se muestra:
+    // - Normalmente, la de Telegram, que es la más reciente. Si la primera
+    //   lectura de Firebase llega después que ella, no la pisa (Firebase puede
+    //   tener una lista vieja); los cambios posteriores de Firebase sí se muestran.
+    // - Si un admin ha corregido la lista a mano, la corrección guarda en
+    //   "sorteo_participantes_correccion" la lista de Telegram en la que se basó.
+    //   Mientras Telegram siga teniendo esa misma lista, manda la corrección
+    //   (para todos, y el admin no la pisa al entrar). Cuando en Telegram sale
+    //   una lista distinta (boletos nuevos), vuelve a mandar Telegram.
     let listaFirebaseLeida = false;
     let listaDesdeTelegram = false;
+    let ultimaListaTelegram = null;     // última lista leída de Telegram
+    let textoListaFirebase = null;      // lista guardada en Firebase
+    let correccionManual;               // undefined: sin leer · null: no hay · { base, at }
+    let listaModificadaAMano = false;
+
+    function correccionVigente() {
+        return !!(correccionManual && ultimaListaTelegram !== null && correccionManual.base === ultimaListaTelegram);
+    }
+
+    function ponerListaEnPantalla(texto) {
+        const textarea = document.getElementById('listInput');
+        if (!textarea || isUserEditingList || texto === null || texto === undefined) return;
+        if (textarea.value !== texto) textarea.value = texto;
+        calcularYMostrarProbabilidades();
+    }
+
     db.ref('sorteo_participantes_raw').on('value', function(snapshot) {
         const primeraLectura = !listaFirebaseLeida;
         listaFirebaseLeida = true;
+        textoListaFirebase = snapshot.val();
         if (isUserEditingList) return;
-        if (primeraLectura && listaDesdeTelegram) return;
-        const val = snapshot.val();
-        const textarea = document.getElementById('listInput');
-        if (val !== null && textarea) {
-            textarea.value = val;
-            calcularYMostrarProbabilidades();
-        }
+        if (primeraLectura && listaDesdeTelegram && !correccionVigente()) return;
+        ponerListaEnPantalla(textoListaFirebase);
+    });
+
+    db.ref('sorteo_participantes_correccion').on('value', function(snapshot) {
+        correccionManual = snapshot.val() || null;
+        if (correccionVigente()) ponerListaEnPantalla(textoListaFirebase);
+    }, function(error) {
+        // Sin permiso de lectura (reglas sin actualizar): como si no hubiera corrección.
+        console.warn('No se pudo leer la corrección de la lista:', error && error.message);
+        correccionManual = null;
     });
 
     db.ref('regalos').on('value', function(snapshot) {
@@ -1977,17 +2003,38 @@
         alert('❌ No se pudo guardar ' + que + '.\n\n' + (error && error.message ? error.message : error) + '\n\nSi has recargado la página, vuelve a iniciar sesión.');
     }
 
+    // Guarda la lista que el admin ha corregido a mano, junto con la lista de
+    // Telegram en la que se basa la corrección.
     function guardarParticipantesFirebase() {
         const val = document.getElementById('listInput').value;
-        db.ref('sorteo_participantes_raw').set(val).catch(error => avisarErrorGuardado('la lista de participantes', error));
+        const correccion = { base: ultimaListaTelegram !== null ? ultimaListaTelegram : '', at: ahoraServidor() };
+        correccionManual = correccion;
+        textoListaFirebase = val;
+        db.ref().update({ sorteo_participantes_raw: val, sorteo_participantes_correccion: correccion })
+            .catch(error => avisarErrorGuardado('la lista de participantes', error));
+    }
+
+    // Guarda la lista de Telegram para todos y anula la corrección anterior.
+    function guardarListaTelegram(texto) {
+        correccionManual = null;
+        textoListaFirebase = texto;
+        db.ref().update({ sorteo_participantes_raw: texto, sorteo_participantes_correccion: null })
+            .catch(error => avisarErrorGuardado('la lista de participantes', error));
     }
 
     const listInputEl = document.getElementById('listInput');
     listInputEl.addEventListener('focus', function() { isUserEditingList = true; });
     // La lista se guarda medio segundo después de dejar de escribir, no con cada tecla.
     let guardarListaTimer = null;
-    listInputEl.addEventListener('blur', function() { isUserEditingList = false; clearTimeout(guardarListaTimer); guardarParticipantesFirebase(); });
+    listInputEl.addEventListener('blur', function() {
+        isUserEditingList = false;
+        clearTimeout(guardarListaTimer);
+        // Solo si se ha cambiado algo: pasar por la lista sin tocarla no es una corrección.
+        if (listaModificadaAMano) guardarParticipantesFirebase();
+        listaModificadaAMano = false;
+    });
     listInputEl.addEventListener('input', function() {
+        listaModificadaAMano = true;
         calcularYMostrarProbabilidades();
         clearTimeout(guardarListaTimer);
         guardarListaTimer = setTimeout(guardarParticipantesFirebase, 500);
@@ -2920,12 +2967,20 @@
             if (ultimaListaEncontrada) {
                 if (isUserEditingList) return;   // no pisar lo que el admin está escribiendo
                 listaDesdeTelegram = true;
-                const listInput = document.getElementById('listInput');
-                if(listInput) listInput.value = ultimaListaEncontrada;
-                // Los visitantes solo la ven; guardarla en Firebase es cosa del admin,
-                // para no pisar una lista que se haya editado a mano.
-                if (isAdminLoggedIn) guardarParticipantesFirebase();
-                calcularYMostrarProbabilidades();
+                ultimaListaTelegram = ultimaListaEncontrada;
+                if (esManual) {
+                    // El admin pide expresamente la lista de Telegram: manda sobre cualquier corrección.
+                    ponerListaEnPantalla(ultimaListaEncontrada);
+                    if (isAdminLoggedIn) guardarListaTelegram(ultimaListaEncontrada);
+                } else if (correccionVigente()) {
+                    // Telegram no ha cambiado desde la corrección manual: se mantiene la corrección.
+                    ponerListaEnPantalla(textoListaFirebase);
+                } else {
+                    ponerListaEnPantalla(ultimaListaEncontrada);
+                    // Los visitantes solo la ven; guardarla en Firebase es cosa del admin,
+                    // y solo cuando ya se sabe si hay una corrección que respetar.
+                    if (isAdminLoggedIn && correccionManual !== undefined && textoListaFirebase !== ultimaListaEncontrada) guardarListaTelegram(ultimaListaEncontrada);
+                }
                 const totalCargados = ultimaListaEncontrada.split('\n').filter(l => regexPatronLista.test(l)).length;
                 if (esManual) alert(`¡Éxito! Se ha cargado la última lista con ${totalCargados} participantes.`);
             } else if (esManual) {
@@ -5014,6 +5069,7 @@
                 hall_of_fame_juegos: null,
                 regalos: null,
                 sorteo_participantes_raw: null,
+                sorteo_participantes_correccion: null,
                 sorteo_privado: null,
                 sorteo_prueba: null
             });

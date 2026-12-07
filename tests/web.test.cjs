@@ -912,6 +912,42 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     check(!(await page.$eval('#listInput', e => e.value)).includes('@Otro'), 'lista: Telegram no pisa lo que el admin está escribiendo');
     await ev(a => { isUserEditingList = false; isAdminLoggedIn = a; }, adminAntes); telegramHtml = null;
   }
+  // Corrección manual de la lista: manda mientras Telegram no cambie
+  {
+    const adminAntes = await ev(() => isAdminLoggedIn);
+    const rawAntes = await db('sorteo_participantes_raw');
+    const lista = () => page.$eval('#listInput', e => e.value);
+    const tg = t => '<div class="tgme_widget_message_text">' + t.split('\n').join('<br>') + '</div>';
+    await ev(() => { isAdminLoggedIn = false; isUserEditingList = false; });
+    telegramHtml = tg('1-@Tg1\n2-@Tg2');
+    await ev(() => importarDesdeTelegram(false)); await page.waitForTimeout(200);
+    await ev(() => { window.__DB__.set('sorteo_participantes_correccion', { base: '1-@Tg1\n2-@Tg2', at: 1 }); window.__DB__.set('sorteo_participantes_raw', '1-@Tg1\n2-@Corregido'); });
+    await page.waitForTimeout(150);
+    check(await lista() === '1-@Tg1\n2-@Corregido', 'corrección: los visitantes ven la lista corregida a mano');
+    await ev(() => importarDesdeTelegram(false)); await page.waitForTimeout(200);
+    check(await lista() === '1-@Tg1\n2-@Corregido', 'corrección: si Telegram no ha cambiado, se mantiene la corrección');
+    // El admin entra: no pisa la corrección en Firebase
+    await ev(() => { isAdminLoggedIn = true; }); await ev(() => importarDesdeTelegram(false, true)); await page.waitForTimeout(200);
+    check(await lista() === '1-@Tg1\n2-@Corregido' && await db('sorteo_participantes_raw') === '1-@Tg1\n2-@Corregido' && (await db('sorteo_participantes_correccion')), 'corrección: el admin al entrar no la borra de Firebase');
+    // Sale una lista nueva en Telegram: vuelve a mandar Telegram
+    telegramHtml = tg('1-@Tg1\n2-@Tg2\n3-@Tg3');
+    await ev(() => importarDesdeTelegram(false, true)); await page.waitForTimeout(200);
+    check(await lista() === '1-@Tg1\n2-@Tg2\n3-@Tg3' && await db('sorteo_participantes_raw') === '1-@Tg1\n2-@Tg2\n3-@Tg3' && await db('sorteo_participantes_correccion') === null, 'corrección: con una lista nueva en Telegram manda Telegram y se anula la corrección');
+    // El admin corrige a mano: se guarda la corrección con la lista de Telegram en que se basa
+    await ev(() => { const t = document.getElementById('listInput'); t.dispatchEvent(new Event('focus')); t.value = '1-@Tg1\n3-@Tg3'; t.dispatchEvent(new Event('input')); t.dispatchEvent(new Event('blur')); }); await page.waitForTimeout(200);
+    const corr = await db('sorteo_participantes_correccion');
+    check(await db('sorteo_participantes_raw') === '1-@Tg1\n3-@Tg3' && corr && corr.base === '1-@Tg1\n2-@Tg2\n3-@Tg3', 'corrección: al corregir a mano se guarda en qué lista de Telegram se basa');
+    // Pasar por la lista sin cambiar nada no cuenta como corrección
+    await ev(() => window.__DB__.set('sorteo_participantes_correccion', null));
+    await ev(() => { const t = document.getElementById('listInput'); t.dispatchEvent(new Event('focus')); t.dispatchEvent(new Event('blur')); }); await page.waitForTimeout(200);
+    check(await db('sorteo_participantes_correccion') === null, 'corrección: entrar y salir de la lista sin cambiarla no guarda nada');
+    // El botón de importar de Telegram manda sobre la corrección
+    await ev(() => window.__DB__.set('sorteo_participantes_correccion', { base: '1-@Tg1\n2-@Tg2\n3-@Tg3', at: 2 }));
+    await ev(() => importarDesdeTelegram(true)); await page.waitForTimeout(200);
+    check(await lista() === '1-@Tg1\n2-@Tg2\n3-@Tg3' && await db('sorteo_participantes_correccion') === null, 'corrección: el botón "Importar de Telegram" carga la de Telegram y anula la corrección');
+    await ev(a => { isAdminLoggedIn = a; window.__alerts = []; }, adminAntes); telegramHtml = null;
+    await ev(r => { window.__DB__.set('sorteo_participantes_correccion', null); window.__DB__.set('sorteo_participantes_raw', r); }, rawAntes);
+  }
   // Plataformas de los juegos del mes: sin "los sistemas" ni la recomendación
   {
     const mensaje = (orden, titulo, disponible, nota) => `La ${orden} opción de juego del mes de Diciembre es :\n\n${titulo}\n\nJuego disponible en ${disponible}\n\n${nota}\n\nDuración del juego según HOW LONG TO BEAT : 5 Horas.`;
