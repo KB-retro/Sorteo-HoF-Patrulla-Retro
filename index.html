@@ -3299,7 +3299,10 @@
             const url = enlaceMobyGames(j.titulo);
             // También se limpian los juegos ya guardados en Firebase con el formato antiguo.
             const plataformas = normalizarPlataformas(j.plataformas);
-            const detalles = [escJuegos(plataformas), j.duracion ? '<span class="juego-duracion" title="Duración según HowLongToBeat">⏱️ ' + escJuegos(j.duracion) + '</span>' : ''].filter(Boolean).join(' · ');
+            // La duración va junta (con su separador) para que no se parta al final de una línea.
+            const detalles = escJuegos(plataformas) + (j.duracion
+                ? '<span class="juego-duracion" style="white-space:nowrap;" title="Duración según HowLongToBeat">' + (plataformas ? ' · ' : '') + '⏱️ ' + escJuegos(j.duracion) + '</span>'
+                : '');
             div.innerHTML = `<div class="custom-item-text"><strong>🎮 <a href="${url}" target="_blank" rel="noopener noreferrer" title="Buscar ${escJuegos(j.titulo)} en MobyGames" style="color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;">${escJuegos(j.titulo)}</a></strong></div>` +
                 (detalles ? `<div style="margin-top:4px;color:var(--muted);font-size:.78rem;">${detalles}</div>` : "");
             lm.appendChild(div);
