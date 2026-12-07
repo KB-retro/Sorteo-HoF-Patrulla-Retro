@@ -558,54 +558,8 @@
             margin-bottom: 12px;
         }
 
-        .admin-panel {
-            border-top: 2px dashed #334155;
-            margin-top: 15px;
-            padding-top: 15px;
-        }
 
         .hidden { display: none !important; }
-
-        .advanced-settings-wrapper,
-        .backup-settings-wrapper {
-            overflow: hidden;
-            max-height: 0;
-            opacity: 0;
-            transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1), 
-                        opacity 0.4s ease-out,
-                        margin 0.4s ease-out;
-            margin: 0;
-        }
-        .advanced-settings-wrapper.open,
-        .backup-settings-wrapper.open {
-            max-height: 4000px;
-            opacity: 1;
-            margin-top: 15px;
-        }
-
-        .btn-advanced-toggle,
-        .btn-backup-toggle {
-            background-color: #334155 !important;
-            color: var(--text) !important;
-            font-size: 0.85rem !important;
-            padding: 10px 14px !important;
-            border-radius: 8px !important;
-            margin-top: 5px !important;
-            transition: background 0.2s, transform 0.1s !important;
-            display: flex !important;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-        .btn-advanced-toggle:hover, .btn-backup-toggle:hover { background-color: #475569 !important; }
-        .btn-advanced-toggle:active, .btn-backup-toggle:active { transform: scale(0.98); }
-        .btn-advanced-toggle .toggle-icon, .btn-backup-toggle .toggle-icon {
-            display: inline-block;
-            transition: transform 0.3s ease;
-        }
-        .btn-advanced-toggle.open .toggle-icon, .btn-backup-toggle.open .toggle-icon {
-            transform: rotate(180deg);
-        }
 
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(-10px); }
@@ -982,14 +936,15 @@
         .buscarme-resultado.no { background: rgba(239,68,68,.10); border: 1px solid var(--danger); }
 
         /* Pantallas estrechas: una lista cada vez y cabecera compacta */
+        /* Ganadores, Hall of Fame e Historial van en pestañas en todas las pantallas */
+        .col-listas[data-tab="ganadores"] #hallOfFameCard,
+        .col-listas[data-tab="ganadores"] #historyCard,
+        .col-listas[data-tab="hof"] #winnersCountCard,
+        .col-listas[data-tab="hof"] #historyCard,
+        .col-listas[data-tab="historial"] #winnersCountCard,
+        .col-listas[data-tab="historial"] #hallOfFameCard { display: none; }
+        .col-listas .card > h3 { display: none; }
         @media (max-width: 1023px) {
-            .col-listas[data-tab="ganadores"] #hallOfFameCard,
-            .col-listas[data-tab="ganadores"] #historyCard,
-            .col-listas[data-tab="hof"] #winnersCountCard,
-            .col-listas[data-tab="hof"] #historyCard,
-            .col-listas[data-tab="historial"] #winnersCountCard,
-            .col-listas[data-tab="historial"] #hallOfFameCard { display: none; }
-            .col-listas .card > h3 { display: none; }
             /* Barra fija abajo, como en las apps */
             .barra-accesos {
                 position: fixed; left: 0; right: 0; bottom: 0; border-width: 1px 0 0;
@@ -1022,14 +977,6 @@
                 gap: 20px;
                 align-items: start;
             }
-            /* Con las listas recogidas, las dos columnas acaban a la misma
-               altura: se alargan la última tarjeta de cada lado (buscador de
-               juegos e Historial). Si se despliega una lista, cada una vuelve
-               a su tamaño. */
-            .layout.listas-recogidas { align-items: stretch; }
-            .layout.listas-recogidas .col-principal > .tarjeta-instrucciones:last-child,
-            .layout.listas-recogidas .col-listas > #historyCard { flex: 1 1 auto; }
-            .tabs-listas { display: none; }
             /* Instrucciones siempre abiertas y algo más compactas */
             .instrucciones summary { cursor: default; }
             .instrucciones summary strong::after, .instrucciones[open] summary strong::after { content: none; }
@@ -1068,34 +1015,136 @@
             .barra-accesos small { font-size: .78rem; }
             /* El logo del fondo está a la izquierda: que no se recorte */
             body::before { background-position: left top; }
-            /* Panel de admin del mismo ancho que las dos columnas juntas:
-               programación a la izquierda; copias de seguridad y ajustes
-               avanzados a la derecha */
-            .admin-panel:not(.hidden) {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-                column-gap: 20px;
-                align-items: start;
-            }
-            .admin-panel > h2, .admin-panel > .admin-usuario, .admin-panel > #adminDrawError { grid-column: 1 / -1; }
-            .admin-panel > .admin-section { margin-bottom: 0; }
         }
 
-        /* Horizontal en pantallas bajas (móvil girado, Odin): la misma cabecera
-           centrada, pero más pequeña, para que el sorteo se vea sin bajar. */
-        @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
-            body { padding-top: 6px; padding-bottom: 48px; }
-            .cabecera { gap: 3px; }
-            .header-logo { max-width: 78px; margin: 0 auto; }
-            #mainTitle { font-size: 1rem; margin: 2px 0 4px; line-height: 1.3; }
-            .estado-sorteo { margin: 0 auto 2px; font-size: .82rem; padding: 4px 12px; }
-            .buscador-global { margin: 3px auto 2px; }
-            .buscador-global input { padding: 7px 14px; }
-            .top-prob-btn-container { margin-bottom: 2px; }
-            .top-prob-btn { padding: 7px 16px; font-size: .9rem; }
+        /* ============================================================
+           DISTRIBUCIÓN SEGÚN LA PANTALLA
+           ============================================================ */
+        :root { --zoom: 1; --arriba-listas: 64px; --abajo-listas: 12px; --fondo-panel: #1e293b; }
+
+        /* Apaisado y no muy alto (móvil girado, consolas, Steam Deck,
+           portátiles): cabecera compacta y centrada, con el buscador y
+           "Lista de Participantes" en la misma fila */
+        @media (orientation: landscape) and (max-height: 900px) {
+            body { padding-top: 8px; }
+            .cabecera { flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 10px; row-gap: 3px; }
+            .cabecera > .header-logo, .cabecera > #mainTitle { flex: 0 0 100%; }
+            .cabecera > .estado-sorteo { order: 2; flex: 0 1 auto; margin: 0 auto; font-size: .85rem; padding: 5px 12px; }
+            .cabecera::after { content: ""; order: 3; flex: 0 0 100%; }
+            .cabecera > .buscador-global { order: 4; flex: 0 1 420px; margin: 0; }
+            .cabecera > .top-prob-btn-container { order: 5; margin: 0; }
+            .header-logo { max-width: clamp(64px, 11vh, 104px); margin: 0 auto; }
+            #mainTitle { font-size: clamp(.9rem, 2.2vh, 1.2rem); margin: 2px 0; line-height: 1.35; }
+            .buscador-global input { padding: 8px 14px; }
+            .top-prob-btn { padding: 8px 16px; }
+        }
+
+        /* Móvil girado y consolas portátiles (Odin, RG477M…): dos columnas,
+           el sorteo a la izquierda y las listas a la derecha */
+        @media (orientation: landscape) and (max-height: 600px) and (max-width: 1023px) {
+            :root { --arriba-listas: 6px; --abajo-listas: 50px; }
+            body { padding: 6px 10px 46px; }
+            .container { max-width: none; gap: 10px; }
+            .layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+            .col-principal, .col-listas { gap: 10px; }
+            #slotMachineCard { margin: 0; padding: 10px; }
+            .slot-marquee { font-size: .9rem; margin-bottom: 8px; white-space: nowrap; letter-spacing: 1px; }
+            .slot-cabinet { padding: 8px 8px 6px; }
+            .slot-display { padding: 8px; }
+            .slot-reel { height: clamp(56px, 17vh, 82px); font-size: clamp(1.7rem, 7vh, 2.5rem); }
+            .slot-lights { margin-top: 6px; }
+            .slot-status { font-size: .8rem; margin-top: 6px; }
+            .tab-lista { font-size: .75rem; padding: 7px 2px; }
             .barra-accesos button { flex-direction: row; justify-content: center; gap: 6px; padding: 4px; }
             .barra-accesos span { font-size: 1rem; }
             .ir-al-panel { bottom: 52px; }
+        }
+
+        /* Steam Deck y portátiles: la recreativa se ajusta al alto para que
+           el sorteo se vea entero sin bajar */
+        @media (min-width: 1024px) and (max-height: 900px) {
+            .container { max-width: min(1280px, 100%); gap: 10px; }
+            .barra-accesos { top: 6px; }
+            .barra-accesos button { padding: 5px 4px; }
+            #slotMachineCard { min-height: min(516px, calc(100vh - 230px)); padding: 14px 16px; }
+            #slotMachineCard .slot-marquee { font-size: 1.25rem; margin-bottom: 10px; }
+            #slotMachineCard .slot-cabinet { padding: 14px 16px 12px; }
+            #slotMachineCard .slot-display { padding: 14px; }
+            #slotMachineCard .slot-reel { height: clamp(90px, 20vh, 170px); font-size: clamp(3rem, 11vh, 5.5rem); }
+            #slotMachineCard .slot-lights { margin-top: 12px; }
+            #slotMachineCard .slot-status { margin-top: 10px; }
+        }
+
+        /* Monitores grandes (2K, 4K, ultrapanorámicos): todo crece en
+           proporción en vez de quedarse pequeño en el centro */
+        @media (min-width: 1700px) { .container { max-width: 1280px; } }
+        @media (min-width: 2200px) and (min-height: 1150px) { :root { --zoom: 1.35; } .container { zoom: 1.35; } }
+        @media (min-width: 3000px) and (min-height: 1700px) { :root { --zoom: 2; } .container { zoom: 2; } }
+        @media (min-aspect-ratio: 21/10) and (min-width: 2400px) { :root { --zoom: 1.3; } .container { zoom: 1.3; max-width: 1500px; } }
+
+        /* ============================================================
+           LISTAS: en PC y en horizontal van en un panel del alto de la
+           pantalla; al desplegar una lista se desplaza dentro del panel
+           y la página no se estira
+           ============================================================ */
+        @media (min-width: 1024px), (orientation: landscape) and (max-height: 600px) {
+            .col-listas {
+                position: sticky; top: var(--arriba-listas); gap: 8px; min-height: 260px;
+                height: calc(100vh / var(--zoom) - var(--arriba-listas) - var(--abajo-listas));
+            }
+            .tabs-listas { flex: 0 0 auto; }
+            .col-listas > .card {
+                flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+                scrollbar-width: thin; scrollbar-color: var(--accent) transparent;
+            }
+            /* El buscador de cada lista se queda arriba al desplazarla */
+            .col-listas .buscador-lista {
+                position: sticky; top: -18px; z-index: 2; background: var(--fondo-panel);
+                margin: -18px -18px 10px !important; padding: 12px 18px 8px;
+            }
+            .col-principal, #colListas, .col-listas .card { scroll-margin-top: var(--arriba-listas); }
+        }
+
+        /* ============================================================
+           PANEL DE ADMIN: ventana propia encima de la web, con pestañas
+           ============================================================ */
+        #adminPanel:not(.hidden) {
+            position: fixed; inset: 10px; z-index: 990; margin: auto; max-width: 1400px;
+            overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px;
+            background: #111827; box-shadow: 0 0 0 100vmax rgba(0,0,0,.78), 0 10px 40px #000;
+        }
+        #adminPanel.minimizado { display: none !important; }
+        html.admin-abierto, html.admin-abierto body { overflow: hidden; }
+        .admin-cabeza {
+            position: sticky; top: 0; z-index: 5; margin: 0 -16px 14px; padding: 12px 16px 0;
+            background: inherit; border-bottom: 1px solid #334155;
+        }
+        .admin-cabeza-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+        .admin-cabeza h2 { margin: 0 auto 0 0; }
+        .admin-cabeza .admin-usuario { padding: 0; border: 0; background: transparent; }
+        .admin-cerrar { width: auto; margin: 0; padding: 6px 12px; background: #334155; font-size: .85rem; }
+        .admin-tabs { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+        .admin-tab {
+            flex: 0 0 auto; width: auto; margin: 0; padding: 10px 16px; border: 1px solid transparent; border-bottom: 0;
+            border-radius: 10px 10px 0 0; background: transparent; color: var(--muted); font-weight: bold; font-size: .85rem; white-space: nowrap;
+        }
+        .admin-tab.activa { background: #1e293b; color: #fff; border-color: #334155; }
+        #adminPanel[data-atab="programar"] .admin-ajustes,
+        #adminPanel:not([data-atab="programar"]) .admin-programar,
+        #adminPanel[data-atab="copias"] #advancedSettingsWrapper,
+        #adminPanel[data-atab="ajustes"] #backupSettingsWrapper { display: none; }
+        .backup-settings-wrapper, .advanced-settings-wrapper {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; align-items: start;
+        }
+        .backup-settings-wrapper > *, .advanced-settings-wrapper > .bloque-ajustes { margin: 0; }
+        .advanced-settings-wrapper > .grupo-titulo { grid-column: 1 / -1; margin-bottom: -4px; }
+        @media (min-width: 760px) {
+            #adminPanel:not(.hidden) { inset: 20px; }
+            /* Los cuatro pasos en dos columnas: la lista de participantes a la derecha */
+            .admin-programar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 12px; align-items: start; }
+            .admin-programar > .paso { margin: 0; grid-column: 1; }
+            .admin-programar > .paso:nth-child(2) { grid-column: 2; grid-row: 1 / span 3; }
+            .admin-programar #listInput { height: calc(42vh / var(--zoom)); }
         }
     </style>
 </head>
@@ -1215,7 +1264,7 @@
     </main>
 
     <aside class="col-listas" id="colListas" data-tab="ganadores">
-        <!-- Pestañas: solo se ven en pantallas estrechas -->
+        <!-- Pestañas de las listas -->
         <div class="tabs-listas" role="tablist" aria-label="Listas">
             <button type="button" role="tab" class="tab-lista activa" data-tab="ganadores" aria-selected="true" onclick="seleccionarPestanaListas('ganadores')">🏆 Ganadores</button>
             <button type="button" role="tab" class="tab-lista" data-tab="hof" aria-selected="false" onclick="seleccionarPestanaListas('hof')">👾 Hall of Fame</button>
@@ -1224,7 +1273,7 @@
 
     <div id="winnersCountCard" class="card">
         <h3>🏆 Ganadores 🏆</h3>
-        <div style="margin-top: 10px; margin-bottom: 10px;">
+        <div class="buscador-lista" style="margin-top: 10px; margin-bottom: 10px;">
             <input type="text" id="winnersSearchInput" placeholder="🔍 Buscar usuario (@usuario)..." oninput="buscarEnWinners()" autocomplete="off" style="font-size: 0.85rem; padding: 8px 12px;">
         </div>
         <ul id="winnersCountList" class="custom-list">
@@ -1244,7 +1293,7 @@
 
     <div id="hallOfFameCard" class="card">
         <h3>👾 Hall of Fame 👾</h3>
-        <div style="margin-top: 10px; margin-bottom: 10px;">
+        <div class="buscador-lista" style="margin-top: 10px; margin-bottom: 10px;">
             <input type="text" id="hofSearchInput" placeholder="🔍 Buscar usuario (@usuario)..." oninput="buscarEnHoF()" autocomplete="off" style="font-size: 0.85rem; padding: 8px 12px;">
         </div>
         <ul id="hallOfFameList" class="custom-list">
@@ -1255,7 +1304,7 @@
 
     <div id="historyCard" class="card">
         <h3>📜 Historial de Ganadores 📜</h3>
-        <div style="margin-top: 10px; margin-bottom: 10px;">
+        <div class="buscador-lista" style="margin-top: 10px; margin-bottom: 10px;">
             <input type="text" id="historySearchInput" placeholder="🔍 Buscar usuario o mes..." oninput="buscarEnHistorial()" autocomplete="off" style="font-size: 0.85rem; padding: 8px 12px;">
         </div>
         <ul id="historyList" class="custom-list">
@@ -1268,11 +1317,22 @@
     </div>
 
     <!-- ===== PANEL DE ADMINISTRACIÓN (CON AJUSTES AVANZADOS OCULTOS) ===== -->
-    <div id="adminPanel" class="card admin-panel hidden">
-        <h2>🛠️ Panel de Control</h2>
-        <div class="admin-usuario" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0 15px 0; font-size:0.8rem; color:var(--muted);">
+    <div id="adminPanel" class="card admin-panel hidden" role="dialog" aria-modal="true" aria-labelledby="adminTitulo" data-atab="programar">
+        <!-- Cabecera fija de la ventana: título, sesión, cerrar y pestañas -->
+        <div class="admin-cabeza">
+            <div class="admin-cabeza-fila">
+                <h2 id="adminTitulo">🛠️ Panel de Control</h2>
+                <div class="admin-usuario" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.8rem; color:var(--muted);">
             <span>👤 <span id="adminUserEmail"></span></span>
             <button type="button" onclick="cerrarSesionAdmin()" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#334155;">🚪 Cerrar sesión</button>
+        </div>
+                <button type="button" class="admin-cerrar" onclick="minimizarPanelAdmin()" title="Cerrar el panel (sigues como admin)">✕ Cerrar panel</button>
+            </div>
+            <div class="admin-tabs" role="tablist" aria-label="Secciones del panel">
+                <button type="button" role="tab" class="admin-tab activa" data-atab="programar" aria-selected="true" onclick="seleccionarPestanaAdmin('programar')">🎰 Programar sorteo</button>
+                <button type="button" role="tab" class="admin-tab" data-atab="copias" aria-selected="false" onclick="seleccionarPestanaAdmin('copias')">💾 Copias de seguridad</button>
+                <button type="button" role="tab" class="admin-tab" data-atab="ajustes" aria-selected="false" onclick="seleccionarPestanaAdmin('ajustes')">⚙️ Ajustes avanzados</button>
+            </div>
         </div>
 
         <!-- Aviso cuando el servidor no pudo realizar el sorteo programado -->
@@ -1389,16 +1449,10 @@
             </div>
         </div>
 
-        <!-- Copias de seguridad y ajustes avanzados (columna derecha en PC) -->
+        <!-- Copias de seguridad y ajustes avanzados (cada uno en su pestaña) -->
         <div class="admin-ajustes">
 
-        <!-- ===== BOTÓN PARA MOSTRAR/OCULTAR COPIAS DE SEGURIDAD ===== -->
-        <button class="btn-backup-toggle" id="btnBackupToggle" onclick="toggleBackupSettings()">
-            <span>💾 Copias de Seguridad</span>
-            <span class="toggle-icon">▼</span>
-        </button>
-
-        <!-- ===== COPIAS DE SEGURIDAD (ocultas por defecto) ===== -->
+        <!-- ===== COPIAS DE SEGURIDAD ===== -->
         <div class="backup-settings-wrapper" id="backupSettingsWrapper">
             <div class="admin-section bloque-ajustes">
                 <div class="bloque-titulo">📀 Crear una copia</div>
@@ -1433,13 +1487,7 @@
             </div>
         </div>
 
-        <!-- ===== BOTÓN PARA MOSTRAR/OCULTAR AJUSTES AVANZADOS ===== -->
-        <button class="btn-advanced-toggle" id="btnAdvancedToggle" onclick="toggleAdvancedSettings()">
-            <span>⚙️ Ajustes Avanzados</span>
-            <span class="toggle-icon">▼</span>
-        </button>
-
-        <!-- ===== AJUSTES AVANZADOS (ocultos por defecto) ===== -->
+        <!-- ===== AJUSTES AVANZADOS ===== -->
         <div class="advanced-settings-wrapper" id="advancedSettingsWrapper">
 
             <div class="grupo-titulo">📜 Historial de ganadores</div>
@@ -1543,7 +1591,7 @@
     </div>
 </div>
 
-<button type="button" id="irAlPanelBtn" class="ir-al-panel hidden" onclick="irAlPanelAdmin()" title="Ir al panel de admin">🛠️ Panel</button>
+<button type="button" id="irAlPanelBtn" class="ir-al-panel hidden" onclick="irAlPanelAdmin()" title="Volver a abrir el panel de admin">🛠️ Panel</button>
 
 <div id="creditsModal" class="modal-overlay hidden">
     <div class="modal-card">
@@ -1694,34 +1742,6 @@
     // ============================================================
     //  FUNCIÓN PARA ALTERNAR AJUSTES AVANZADOS
     // ============================================================
-    function toggleAdvancedSettings() {
-        const wrapper = document.getElementById('advancedSettingsWrapper');
-        const btn = document.getElementById('btnAdvancedToggle');
-        if (wrapper.classList.contains('open')) {
-            wrapper.classList.remove('open');
-            btn.classList.remove('open');
-            btn.innerHTML = '<span>⚙️ Ajustes Avanzados</span><span class="toggle-icon">▼</span>';
-        } else {
-            wrapper.classList.add('open');
-            btn.classList.add('open');
-            btn.innerHTML = '<span>⚙️ Ajustes Avanzados</span><span class="toggle-icon">▲</span>';
-        }
-    }
-
-    function toggleBackupSettings() {
-        const wrapper = document.getElementById('backupSettingsWrapper');
-        const btn = document.getElementById('btnBackupToggle');
-        if (!wrapper || !btn) return;
-        if (wrapper.classList.contains('open')) {
-            wrapper.classList.remove('open');
-            btn.classList.remove('open');
-            btn.innerHTML = '<span>💾 Copias de Seguridad</span><span class="toggle-icon">▼</span>';
-        } else {
-            wrapper.classList.add('open');
-            btn.classList.add('open');
-            btn.innerHTML = '<span>💾 Copias de Seguridad</span><span class="toggle-icon">▲</span>';
-        }
-    }
 
     // ============================================================
     //  FUNCIÓN PARA LANZAR FUEGOS ARTIFICIALES
@@ -1842,13 +1862,7 @@
         return historyToRender;
     }
 
-    function actualizarListasRecogidas() {
-        const layout = document.querySelector('.layout');
-        if (layout) layout.classList.toggle('listas-recogidas', !isWinnersExpanded && !isHoFExpanded && !isHistoryExpanded);
-    }
-
     function refrescarHistorialAntiSpoiler() {
-    actualizarListasRecogidas();
     try {
         let historyToRender = obtenerHistorialVisible();
         let hofToRender = rawHoFItems || [];
@@ -4814,9 +4828,11 @@
         }
     }
 
-    function toggleWinnersView() { isWinnersExpanded = !isWinnersExpanded; refrescarHistorialAntiSpoiler(); }
-    function toggleHistoryView() { isHistoryExpanded = !isHistoryExpanded; refrescarHistorialAntiSpoiler(); }
-    function toggleHoFView() { isHoFExpanded = !isHoFExpanded; refrescarHistorialAntiSpoiler(); }
+    // Al recoger una lista larga, su panel vuelve arriba
+    function subirLista(id, desplegada) { const c = document.getElementById(id); if (c && !desplegada) c.scrollTop = 0; }
+    function toggleWinnersView() { isWinnersExpanded = !isWinnersExpanded; refrescarHistorialAntiSpoiler(); subirLista('winnersCountCard', isWinnersExpanded); }
+    function toggleHistoryView() { isHistoryExpanded = !isHistoryExpanded; refrescarHistorialAntiSpoiler(); subirLista('historyCard', isHistoryExpanded); }
+    function toggleHoFView() { isHoFExpanded = !isHoFExpanded; refrescarHistorialAntiSpoiler(); subirLista('hallOfFameCard', isHoFExpanded); }
 
     // ============================================================
     //  ADMIN - BORRADOS BLINDADOS
@@ -4865,15 +4881,50 @@
         cargarListaBackups();
         escucharTiradaPrueba();
         mostrarSorteoEnPantalla();
-        const irBtn = document.getElementById('irAlPanelBtn');
-        if (irBtn) irBtn.classList.remove('hidden');
         irAlPanelAdmin();
     }
 
+    // El panel es una ventana encima de la web. "Cerrar panel" solo la quita
+    // de en medio: se sigue como admin (botones de borrar del historial,
+    // tiradas de prueba…) y el botón flotante "Panel" la vuelve a abrir.
     function irAlPanelAdmin() {
         const panel = document.getElementById('adminPanel');
-        if (panel && !panel.classList.contains('hidden')) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (!panel || panel.classList.contains('hidden')) return;
+        panel.classList.remove('minimizado');
+        document.documentElement.classList.add('admin-abierto');
+        const irBtn = document.getElementById('irAlPanelBtn');
+        if (irBtn) irBtn.classList.add('hidden');
     }
+
+    function minimizarPanelAdmin() {
+        const panel = document.getElementById('adminPanel');
+        if (!panel || panel.classList.contains('hidden')) return;
+        panel.classList.add('minimizado');
+        document.documentElement.classList.remove('admin-abierto');
+        const irBtn = document.getElementById('irAlPanelBtn');
+        if (irBtn) irBtn.classList.remove('hidden');
+    }
+
+    function seleccionarPestanaAdmin(nombre) {
+        const panel = document.getElementById('adminPanel');
+        if (!panel) return;
+        panel.dataset.atab = nombre;
+        panel.querySelectorAll('.admin-tab').forEach(function(btn) {
+            const activa = btn.dataset.atab === nombre;
+            btn.classList.toggle('activa', activa);
+            btn.setAttribute('aria-selected', activa ? 'true' : 'false');
+        });
+        panel.scrollTop = 0;
+    }
+
+    // Escape cierra el panel (si no hay otra ventana abierta encima)
+    document.addEventListener('keydown', function(e) {
+        if (e.key !== 'Escape') return;
+        const panel = document.getElementById('adminPanel');
+        if (!panel || panel.classList.contains('hidden') || panel.classList.contains('minimizado')) return;
+        if (document.querySelector('.modal-overlay:not(.hidden)')) return;
+        minimizarPanelAdmin();
+    });
 
     // Instalar la web como app (Chrome, Edge, Android…). En iPhone se hace
     // desde Compartir → "Añadir a pantalla de inicio".
@@ -4914,7 +4965,6 @@
 
     // Accesos rápidos de la barra
     function irASeccion(seccion) {
-        const pantallaAncha = window.matchMedia('(min-width: 1024px)').matches;
         const tarjetas = { ganadores: 'winnersCountCard', hof: 'hallOfFameCard', historial: 'historyCard' };
         let destino = null;
         if (seccion === 'buscar') {
@@ -4925,17 +4975,13 @@
         }
         if (seccion === 'sorteo') destino = document.querySelector('.col-principal');
         if (tarjetas[seccion]) {
-            if (!pantallaAncha) {
-                seleccionarPestanaListas(seccion);
-                destino = document.getElementById('colListas');
-            } else {
-                destino = document.getElementById(tarjetas[seccion]);
-            }
+            seleccionarPestanaListas(seccion);
+            destino = document.getElementById('colListas');
         }
         if (destino) destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    // Pestañas de Ganadores / Hall of Fame / Historial (solo en pantallas estrechas)
+    // Pestañas de Ganadores / Hall of Fame / Historial
     function seleccionarPestanaListas(nombre) {
         const col = document.getElementById('colListas');
         if (!col) return;
@@ -4951,6 +4997,8 @@
         isAdminLoggedIn = false;
         const panel = document.getElementById('adminPanel');
         if(panel) panel.classList.add('hidden');
+        if(panel) panel.classList.remove('minimizado');
+        document.documentElement.classList.remove('admin-abierto');
         const irBtn = document.getElementById('irAlPanelBtn');
         if (irBtn) irBtn.classList.add('hidden');
         // Quitar los botones de borrar del historial
@@ -5236,6 +5284,7 @@
                     : "No has elegido hora: el sorteo se realizará de inmediato, ¿Continuar?" + avisoSustituir + (avisos ? "\n\n" + avisos : ""))) return;
                 detenerTragaperras();
                 mostrarRecreativa(true);
+                minimizarPanelAdmin();   // para ver la recreativa
                 const slotStatus = document.getElementById('slotStatus');
                 if(slotStatus) slotStatus.innerText = '🎰 SORTEO INMEDIATO...';
                 const tirada = calcularYEjecutarTirada(rawLines, rawBlacklist, false, obtenerMesPremioCompleto(mesSorteoActivo, new Date()), sorteoEspecial, premioEspecial, esPrueba);

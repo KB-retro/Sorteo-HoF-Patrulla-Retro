@@ -66,7 +66,23 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   await page.waitForTimeout(500);
   check(await ev(() => isAdminLoggedIn) && await page.isVisible('#adminPanel') && !(await page.isVisible('#loginModal')), 'contraseña buena: panel abierto');
   check((await page.textContent('#adminUserEmail')) === 'admin@test.es', 'muestra el correo de la sesión');
-  check(await page.isVisible('#irAlPanelBtn'), 'con el panel abierto aparece el botón flotante "Panel"');
+  // El panel es una ventana encima de la web, con pestañas
+  check(await ev(() => { const r = document.getElementById('adminPanel').getBoundingClientRect(); return getComputedStyle(document.getElementById('adminPanel')).position === 'fixed' && r.top <= 25 && r.bottom >= innerHeight - 25 && document.documentElement.classList.contains('admin-abierto'); }), 'panel: se abre como ventana encima de la web');
+  check(!(await page.isVisible('#irAlPanelBtn')), 'panel: con la ventana abierta no hace falta el botón flotante');
+  check(await page.isVisible('.admin-programar') && !(await page.isVisible('#backupSettingsWrapper')) && !(await page.isVisible('#advancedSettingsWrapper')), 'panel: empieza en la pestaña "Programar sorteo"');
+  await page.click('.admin-tab[data-atab="copias"]'); await page.waitForTimeout(100);
+  check(await page.isVisible('#backupSettingsWrapper') && !(await page.isVisible('.admin-programar')) && !(await page.isVisible('#advancedSettingsWrapper')) && await ev(() => document.querySelector('.admin-tab[data-atab="copias"]').getAttribute('aria-selected') === 'true'), 'panel: pestaña "Copias de seguridad"');
+  await page.click('.admin-tab[data-atab="ajustes"]'); await page.waitForTimeout(100);
+  check(await page.isVisible('#advancedSettingsWrapper') && !(await page.isVisible('#backupSettingsWrapper')) && !(await page.isVisible('.admin-programar')), 'panel: pestaña "Ajustes avanzados"');
+  await page.click('.admin-tab[data-atab="programar"]'); await page.waitForTimeout(100);
+  // Cerrar la ventana no cierra el modo admin; el botón flotante la vuelve a abrir
+  await page.click('.admin-cerrar'); await page.waitForTimeout(100);
+  check(!(await page.isVisible('#adminPanel')) && await ev(() => isAdminLoggedIn) && await page.isVisible('#irAlPanelBtn') && !(await ev(() => document.documentElement.classList.contains('admin-abierto'))), 'panel: "Cerrar panel" la quita de en medio y se sigue como admin');
+  await page.click('#irAlPanelBtn'); await page.waitForTimeout(100);
+  check(await page.isVisible('#adminPanel') && !(await page.isVisible('#irAlPanelBtn')), 'panel: el botón flotante la vuelve a abrir');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  check(!(await page.isVisible('#adminPanel')) && await ev(() => isAdminLoggedIn), 'panel: Escape la cierra');
+  await ev(() => irAlPanelAdmin());
   check(await ev(() => window.__fbConfig && window.__fbConfig.apiKey && window.__fbConfig.authDomain), 'config con apiKey y authDomain');
   // ocultar y volver a abrir sin pedir contraseña
   await clicks(); await page.waitForTimeout(200);
@@ -373,6 +389,8 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   check(JSON.stringify(await db('sorteo_actual')) === realP0 && JSON.stringify(await db('sorteo_privado')) === privP0, 'prueba: no toca el sorteo real ni su lista negra');
   check(await page.isVisible('#pruebaBanner') && (await page.textContent('#winnerName')).includes('@Tres'), 'prueba: el admin la ve con la banda de prueba');
   check((await page.textContent('#winnerTitle')).includes('tirada de prueba'), 'prueba: el título dice que es de prueba');
+  check(!(await page.isVisible('#adminPanel')) && await page.isVisible('#irAlPanelBtn'), 'prueba: el panel se aparta para ver la recreativa');
+  await ev(() => irAlPanelAdmin());
   check(await page.isVisible('#borrarPruebaBtn'), 'prueba: aparece el botón de borrar la prueba');
   check((await ev(() => __alerts.slice(-1)[0])).includes('Tirada de prueba realizada'), 'prueba: avisa de que no se ha guardado nada');
   // Ocultar el panel: se vuelve a ver el sorteo real
@@ -430,18 +448,19 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   check(await ev(async () => { await document.fonts.ready; return getComputedStyle(document.getElementById('mainTitle')).fontFamily.includes('Press Start 2P') && document.fonts.check("16px 'Press Start 2P'"); }), 'título con la fuente pixel art cargada');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(200);
-  check(!(await page.isVisible('.tabs-listas')) && (await visibles()).length === 3, 'PC: sin pestañas y con las tres listas');
+  check(await page.isVisible('.tabs-listas') && JSON.stringify(await visibles()) === '["historyCard"]', 'PC: las listas también van en pestañas');
+  check(await ev(() => { const c = document.getElementById('colListas'), r = c.getBoundingClientRect(); return getComputedStyle(c).position === 'sticky' && Math.abs(r.height - (innerHeight - 76)) <= 2; }), 'PC: las listas van en un panel del alto de la pantalla');
   const columnas = await ev(() => { const a = document.querySelector('.col-principal').getBoundingClientRect(), b = document.querySelector('.col-listas').getBoundingClientRect(); return b.left >= a.right && Math.abs(a.top - b.top) < 5; });
   check(columnas, 'PC: dos columnas lado a lado');
-  // Panel de admin del mismo ancho que las dos columnas juntas
-  await ev(() => { if (!isAdminLoggedIn) abrirPanelAdmin(); });
+  // Panel de admin: en PC, los pasos en dos columnas con la lista a la derecha
+  await ev(() => { if (!isAdminLoggedIn) abrirPanelAdmin(); else irAlPanelAdmin(); seleccionarPestanaAdmin('programar'); });
   await page.waitForTimeout(300);
   const panelOk = await ev(() => {
-    const pa = document.getElementById('adminPanel').getBoundingClientRect(), l = document.querySelector('.layout').getBoundingClientRect();
-    const sec = document.querySelector('#adminPanel > .admin-section').getBoundingClientRect(), aj = document.querySelector('#adminPanel .admin-ajustes').getBoundingClientRect();
-    return Math.abs(pa.left - l.left) < 2 && Math.abs(pa.width - l.width) < 2 && aj.left >= sec.right && Math.abs(aj.top - sec.top) < 2;
+    const pasos = [...document.querySelectorAll('#adminPanel .admin-programar > .paso')].map(p => p.getBoundingClientRect());
+    return pasos.length === 4 && pasos[1].left >= pasos[0].right && Math.abs(pasos[1].top - pasos[0].top) < 2 && pasos[2].top >= pasos[0].bottom && pasos[3].top >= pasos[2].bottom && Math.abs(pasos[2].left - pasos[0].left) < 2;
   });
-  check(panelOk, 'PC: panel de admin del ancho de las dos columnas, con los ajustes a la derecha');
+  check(panelOk, 'PC: en el panel, los pasos en dos columnas con la lista de participantes a la derecha');
+  await ev(() => minimizarPanelAdmin());
   check(await ev(() => { const h = document.getElementById('mainTitle'); return h.textContent === 'Hall of Fame Patrulla Retro' && h.getBoundingClientRect().height < 40; }), 'PC: título sin mes ni emojis, en una línea');
   await ev(() => seleccionarPestanaListas('ganadores'));
   // Grupo del Arcade sin repetir el nombre
@@ -576,7 +595,7 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   await ev(() => window.scrollTo(0, 800)); await page.waitForTimeout(300);
   check(await ev(() => { const b = document.querySelector('.barra-accesos').getBoundingClientRect(); return b.top >= 0 && b.top < 20 && b.width <= 562; }), 'barra: en PC queda fija arriba al bajar');
   await page.click('.barra-accesos button:nth-child(4)'); await page.waitForTimeout(800);
-  check(await ev(() => { const r = document.getElementById('historyCard').getBoundingClientRect(), b = document.querySelector('.barra-accesos').getBoundingClientRect(); return r.top >= b.bottom - 1 && r.top < innerHeight - 100; }), 'barra: en PC Historial baja a su tarjeta sin quedar tapada');
+  check(await ev(() => { const r = document.getElementById('historyCard').getBoundingClientRect(), b = document.querySelector('.barra-accesos').getBoundingClientRect(); return document.getElementById('colListas').dataset.tab === 'historial' && r.top >= b.bottom - 1 && r.top < innerHeight - 100; }), 'barra: en PC Historial abre su pestaña sin quedar tapada');
   await ev(() => window.scrollTo(0, 0));
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -594,12 +613,12 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   const podio = await ev(() => [...document.querySelectorAll('#hallOfFameList .podio .podio-puesto')].map(p => [p.className.replace('podio-puesto ', ''), p.querySelector('.podio-nombre').textContent, p.querySelector('.contador').textContent]));
   check(JSON.stringify(podio) === JSON.stringify([['puesto-2', '@Segundo', '150'], ['puesto-1', '@Primero', '200'], ['puesto-3', '@Tercero', '100']]), 'podio: 2º, 1º y 3º con sus juegos ' + JSON.stringify(podio));
   check(await ev(() => document.querySelectorAll('#hallOfFameList > li.custom-item').length === 0), 'podio: plegado solo se ve el podio');
-  await ev(() => toggleHoFView()); await page.waitForTimeout(300);
+  await ev(() => { seleccionarPestanaListas('hof'); toggleHoFView(); }); await page.waitForTimeout(300);
   const filas = await ev(() => [...document.querySelectorAll('#hallOfFameList > li.custom-item')].map(li => [li.textContent.includes('#4') || li.textContent.includes('#5'), li.style.background]));
   check(filas.length === 2 && filas.every(f => f[0]) && / 25(\.0)?%,/.test(filas[0][1]) && / 10(\.0)?%,/.test(filas[1][1]), 'podio: al desplegar, el resto con barras proporcionales ' + JSON.stringify(filas));
   await page.click('#hallOfFameList .podio .puesto-1 .podio-nombre'); await page.waitForTimeout(300);
   check((await page.textContent('#fichaUsuarioNombre')).includes('@Primero'), 'podio: el nombre abre la ficha');
-  await ev(() => { cerrarFichaUsuario(); toggleHoFView(); });
+  await ev(() => { cerrarFichaUsuario(); toggleHoFView(); seleccionarPestanaListas('ganadores'); });
   await ev(() => hofSearchQuery = 'cuar'); await ev(() => refrescarHistorialAntiSpoiler()); await page.waitForTimeout(300);
   check(await ev(() => !document.querySelector('#hallOfFameList .podio') && document.querySelector('#hallOfFameList').textContent.includes('@Cuarto')), 'podio: al buscar se ve la lista normal');
   await ev(() => { hofSearchQuery = ''; refrescarHistorialAntiSpoiler(); });
@@ -623,23 +642,28 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   await page.click('#instalarAppBtn'); await page.waitForTimeout(200);
   check(await ev(() => window.__instalado === true) && !(await page.isVisible('#instalarAppBtn')), 'app: al pulsarlo se abre la instalación y el botón desaparece');
 
-  // ===== PC: con las listas recogidas, las dos columnas acaban igual =====
+  // ===== PC: al desplegar una lista se desplaza dentro de su panel y la página no crece =====
   await page.setViewportSize({ width: 1440, height: 900 });
-  await ev(() => { isWinnersExpanded = false; isHoFExpanded = false; isHistoryExpanded = false; refrescarHistorialAntiSpoiler(); });
+  await ev(() => { isWinnersExpanded = false; isHoFExpanded = false; isHistoryExpanded = false; seleccionarPestanaListas('hof'); refrescarHistorialAntiSpoiler(); window.scrollTo(0, 0); });
+  await ev(() => window.__DB__.set('hall_of_fame_juegos', Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['@u' + i, { user: '@Jugador' + i, total: 200 - i }]))));
   await page.waitForTimeout(400);
-  const alturas = () => ev(() => {
-    const b = id => document.querySelector(id).getBoundingClientRect();
-    return { buscador: Math.round(b('.tarjeta-instrucciones').bottom), historial: Math.round(b('#historyCard').bottom), altoBuscador: Math.round(b('.tarjeta-instrucciones').height) };
-  });
-  const recogido = await alturas();
-  check(Math.abs(recogido.buscador - recogido.historial) <= 1, 'PC: recogido, buscador e Historial acaban a la misma altura ' + JSON.stringify(recogido));
+  const altoPagina = () => ev(() => document.documentElement.scrollHeight);
+  const antes = await altoPagina();
   await ev(() => toggleHoFView()); await page.waitForTimeout(400);
-  const desplegado = await alturas();
-  check(desplegado.altoBuscador <= recogido.altoBuscador + 1 && desplegado.historial > desplegado.buscador, 'PC: al desplegar una lista el buscador vuelve a su tamaño ' + JSON.stringify(desplegado));
+  const lista = await ev(() => { const c = document.getElementById('hallOfFameCard'); return { alto: c.clientHeight, contenido: c.scrollHeight, filas: document.querySelectorAll('#hallOfFameList > li.custom-item').length }; });
+  check(lista.filas >= 50 && lista.contenido > lista.alto + 200 && Math.abs((await altoPagina()) - antes) <= 2, 'PC: el Hall of Fame desplegado se desplaza dentro de su panel sin estirar la página ' + JSON.stringify({ antes, despues: await altoPagina(), lista }));
+  check(await ev(() => { const c = document.getElementById('hallOfFameCard'); c.scrollTop = 600; const b = document.querySelector('#hallOfFameCard .buscador-lista').getBoundingClientRect(); return Math.abs(b.top - c.getBoundingClientRect().top) <= 3; }), 'PC: al desplazar la lista, su buscador se queda arriba');
   await ev(() => toggleHoFView()); await page.waitForTimeout(300);
+  check(await ev(() => document.getElementById('hallOfFameCard').scrollTop === 0), 'PC: al recogerla, la lista vuelve arriba');
+  await ev(() => seleccionarPestanaListas('ganadores'));
+  // Horizontal en una consola (Odin 2): dos columnas y el panel de listas también
+  await page.setViewportSize({ width: 731, height: 411 }); await page.waitForTimeout(300);
+  check(await ev(() => { const a = document.querySelector('.col-principal').getBoundingClientRect(), b = document.getElementById('colListas').getBoundingClientRect(); return b.left >= a.right && Math.abs(a.top - b.top) < 5 && b.height <= innerHeight && getComputedStyle(document.getElementById('colListas')).position === 'sticky'; }), 'horizontal: el sorteo y las listas en dos columnas');
+  check(await ev(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal: sin desplazamiento lateral');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(200);
   check(await ev(() => { const t = document.querySelector('.tarjeta-instrucciones').getBoundingClientRect(); return t.height < 600; }), 'móvil: la tarjeta del buscador no se estira');
+  check(await ev(() => getComputedStyle(document.getElementById('colListas')).position !== 'sticky'), 'móvil en vertical: las listas siguen en la página, como antes');
 
   // ===== PC: la recreativa en marcha ocupa el hueco de la tarjeta del ganador =====
   const sorteoAntes = await db('sorteo_actual');
@@ -660,7 +684,6 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   check(await ev(() => document.getElementById('instruccionesElegidos').open), 'PC: instrucciones abiertas aunque el ganador sea antiguo');
   await page.click('#instruccionesElegidos summary'); await page.waitForTimeout(150);
   check(await ev(() => document.getElementById('instruccionesElegidos').open && getComputedStyle(document.querySelector('#instruccionesElegidos summary strong'), '::after').content === 'none'), 'PC: las instrucciones no se pueden plegar y no muestran flecha');
-  check(await ev(() => Math.abs(document.querySelector('.tarjeta-instrucciones').getBoundingClientRect().bottom - document.getElementById('historyCard').getBoundingClientRect().bottom) <= 1), 'PC: con las instrucciones abiertas las columnas siguen acabando igual');
   await ev(() => window.__DB__.set('sorteo_actual', { status: 'programado', targetTime: Date.now() + 86400000, rawLines: 'x' }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(600);
