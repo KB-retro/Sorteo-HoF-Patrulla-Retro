@@ -449,8 +449,14 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(200);
   check(await page.isVisible('.tabs-listas') && JSON.stringify(await visibles()) === '["historyCard"]', 'PC: las listas también van en pestañas');
-  check(await ev(() => { const c = document.getElementById('colListas'), r = c.getBoundingClientRect(); return getComputedStyle(c).position === 'sticky' && Math.abs(r.height - (innerHeight - 76)) <= 2; }), 'PC: las listas van en un panel del alto de la pantalla');
+  check(await ev(() => { const c = document.getElementById('colListas'), r = c.getBoundingClientRect(); return getComputedStyle(c).position === 'sticky' && r.height <= innerHeight - 76 + 2; }), 'PC: las listas van en un panel que cabe en la pantalla');
+  check(await ev(async () => { window.scrollTo(0, 1e5); await new Promise(r => setTimeout(r, 200)); const a = document.querySelector('.col-principal').getBoundingClientRect(), b = document.getElementById('colListas').getBoundingClientRect(); window.scrollTo(0, 0); return Math.abs(a.bottom - b.bottom) <= 2; }), 'PC: el panel de listas acaba a la misma altura que la columna del sorteo');
   check(await ev(() => { const l = getComputedStyle(document.body, '::after'); return l.pointerEvents === 'none' && l.position === 'fixed' && l.backgroundImage.includes('repeating-linear-gradient') && getComputedStyle(document.querySelector('.tab-lista')).fontFamily.includes('Press Start 2P'); }), 'estilo neón: líneas de barrido que no bloquean los clics y pestañas con letra pixel');
+  check(await page.isVisible('#botonCRT') && await ev(() => { const r = document.getElementById('botonCRT').getBoundingClientRect(); return innerWidth - r.right <= 14 && r.top <= 14; }), 'CRT: botón arriba a la derecha');
+  await page.click('#botonCRT'); await page.waitForTimeout(100);
+  check(await ev(() => document.documentElement.classList.contains('sin-crt') && getComputedStyle(document.body, '::after').display === 'none' && localStorage.getItem('efectoCRT') === 'no' && document.getElementById('botonCRT').getAttribute('aria-pressed') === 'false'), 'CRT: el botón quita las líneas y lo recuerda');
+  await page.click('#botonCRT'); await page.waitForTimeout(100);
+  check(await ev(() => !document.documentElement.classList.contains('sin-crt') && getComputedStyle(document.body, '::after').display !== 'none' && localStorage.getItem('efectoCRT') === 'si'), 'CRT: y las vuelve a poner');
   const columnas = await ev(() => { const a = document.querySelector('.col-principal').getBoundingClientRect(), b = document.querySelector('.col-listas').getBoundingClientRect(); return b.left >= a.right && Math.abs(a.top - b.top) < 5; });
   check(columnas, 'PC: dos columnas lado a lado');
   // Panel de admin: en PC, los pasos en dos columnas con la lista a la derecha
@@ -613,12 +619,15 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   await page.waitForTimeout(1400);
   const podio = await ev(() => [...document.querySelectorAll('#hallOfFameList .podio .podio-puesto')].map(p => [p.className.replace('podio-puesto ', ''), p.querySelector('.podio-nombre').textContent, p.querySelector('.contador').textContent]));
   check(JSON.stringify(podio) === JSON.stringify([['puesto-2', '@Segundo', '150'], ['puesto-1', '@Primero', '200'], ['puesto-3', '@Tercero', '100']]), 'podio: 2º, 1º y 3º con sus juegos ' + JSON.stringify(podio));
-  check(await ev(() => document.querySelectorAll('#hallOfFameList > li.custom-item').length === 0), 'podio: plegado solo se ve el podio');
+  check(await ev(() => document.querySelectorAll('#hallOfFameList > li.custom-item').length === 2), 'podio: en PC se ve el podio y el resto sin desplegar');
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300);
+  check(await ev(() => document.querySelectorAll('#hallOfFameList > li.custom-item').length === 0), 'podio: en el móvil, plegado solo se ve el podio');
   await ev(() => { seleccionarPestanaListas('hof'); toggleHoFView(); }); await page.waitForTimeout(300);
   const filas = await ev(() => [...document.querySelectorAll('#hallOfFameList > li.custom-item')].map(li => [li.textContent.includes('#4') || li.textContent.includes('#5'), li.style.background]));
   check(filas.length === 2 && filas.every(f => f[0]) && / 25(\.0)?%,/.test(filas[0][1]) && / 10(\.0)?%,/.test(filas[1][1]), 'podio: al desplegar, el resto con barras proporcionales ' + JSON.stringify(filas));
   await page.click('#hallOfFameList .podio .puesto-1 .podio-nombre'); await page.waitForTimeout(300);
   check((await page.textContent('#fichaUsuarioNombre')).includes('@Primero'), 'podio: el nombre abre la ficha');
+  await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(300);
   await ev(() => { cerrarFichaUsuario(); toggleHoFView(); seleccionarPestanaListas('ganadores'); });
   await ev(() => hofSearchQuery = 'cuar'); await ev(() => refrescarHistorialAntiSpoiler()); await page.waitForTimeout(300);
   check(await ev(() => !document.querySelector('#hallOfFameList .podio') && document.querySelector('#hallOfFameList').textContent.includes('@Cuarto')), 'podio: al buscar se ve la lista normal');
@@ -643,32 +652,33 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   await page.click('#instalarAppBtn'); await page.waitForTimeout(200);
   check(await ev(() => window.__instalado === true) && !(await page.isVisible('#instalarAppBtn')), 'app: al pulsarlo se abre la instalación y el botón desaparece');
 
-  // ===== PC: al desplegar una lista se desplaza dentro de su panel y la página no crece =====
+  // ===== PC: las listas se ven enteras en su panel y se desplazan dentro, sin "Ver todo" =====
   await page.setViewportSize({ width: 1440, height: 900 });
   await ev(() => { isWinnersExpanded = false; isHoFExpanded = false; isHistoryExpanded = false; seleccionarPestanaListas('hof'); refrescarHistorialAntiSpoiler(); window.scrollTo(0, 0); });
-  await ev(() => window.__DB__.set('hall_of_fame_juegos', Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['@u' + i, { user: '@Jugador' + i, total: 200 - i }]))));
-  await page.waitForTimeout(400);
   const altoPagina = () => ev(() => document.documentElement.scrollHeight);
   const antes = await altoPagina();
-  await ev(() => toggleHoFView()); await page.waitForTimeout(400);
+  await ev(() => window.__DB__.set('hall_of_fame_juegos', Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['@u' + i, { user: '@Jugador' + i, total: 200 - i }]))));
+  await page.waitForTimeout(600);
   const lista = await ev(() => { const c = document.getElementById('hallOfFameCard'); return { alto: c.clientHeight, contenido: c.scrollHeight, filas: document.querySelectorAll('#hallOfFameList > li.custom-item').length }; });
-  check(lista.filas >= 50 && lista.contenido > lista.alto + 200 && Math.abs((await altoPagina()) - antes) <= 2, 'PC: el Hall of Fame desplegado se desplaza dentro de su panel sin estirar la página ' + JSON.stringify({ antes, despues: await altoPagina(), lista }));
-  check(await ev(() => { const c = document.getElementById('hallOfFameCard'); c.scrollTop = 600; const b = document.querySelector('#hallOfFameCard .buscador-lista').getBoundingClientRect(); return Math.abs(b.top - c.getBoundingClientRect().top) <= 3; }), 'PC: al desplazar la lista, su buscador se queda arriba');
-  check(await ev(() => { const c = document.getElementById('hallOfFameCard').getBoundingClientRect(), b = document.getElementById('btnToggleHoF'), r = b.getBoundingClientRect(); return b.textContent.includes('Mostrar') && r.bottom <= c.bottom && c.bottom - r.bottom <= 24 && r.top >= c.top; }), 'PC: a mitad de la lista, el botón de recogerla está abajo a la vista');
-  await ev(() => toggleHoFView()); await page.waitForTimeout(300);
-  check(await ev(() => document.getElementById('hallOfFameCard').scrollTop === 0), 'PC: al recogerla, la lista vuelve arriba');
+  check(lista.filas === 57 && lista.contenido > lista.alto + 200 && Math.abs((await altoPagina()) - antes) <= 2, 'PC: sin desplegar, el Hall of Fame se ve entero y se desplaza dentro de su panel sin estirar la página ' + JSON.stringify({ antes, despues: await altoPagina(), lista }));
+  check(!(await page.isVisible('#btnToggleHoF')) && !(await page.isVisible('#btnToggleWinners')) && !(await page.isVisible('#btnToggleHistory')), 'PC: sin botones de "Ver todo"');
+  check(await ev(() => { const c = document.getElementById('hallOfFameCard'); c.scrollTop = 600; const b = document.querySelector('#hallOfFameCard .buscador-lista').getBoundingClientRect(); const ok = Math.abs(b.top - c.getBoundingClientRect().top) <= 3; c.scrollTop = 0; return ok; }), 'PC: al desplazar la lista, su buscador se queda arriba');
   await ev(() => seleccionarPestanaListas('ganadores'));
   // Horizontal en una consola (Odin 2): dos columnas y el panel de listas también
   await page.setViewportSize({ width: 731, height: 411 }); await ev(() => window.scrollTo(0, 0)); await page.waitForTimeout(300);
   check(await ev(() => { const a = document.querySelector('.col-principal').getBoundingClientRect(), b = document.getElementById('colListas').getBoundingClientRect(); return b.left >= a.right && Math.abs(a.top - b.top) < 5 && b.height <= innerHeight && getComputedStyle(document.getElementById('colListas')).position === 'sticky'; }), 'horizontal: el sorteo y las listas en dos columnas');
   check(await ev(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal: sin desplazamiento lateral');
-  await ev(() => { window.scrollTo(0, 0); seleccionarPestanaListas('hof'); toggleHoFView(); }); await page.waitForTimeout(900);
-  check(await ev(() => { const col = document.getElementById('colListas').getBoundingClientRect(), b = document.getElementById('btnToggleHoF').getBoundingClientRect(), barra = document.querySelector('.barra-accesos').getBoundingClientRect(); return col.bottom <= barra.top + 2 && b.bottom <= barra.top && b.top > 0; }), 'horizontal: al desplegar el Hall of Fame la página baja y el botón de recoger se ve encima de la barra');
-  await ev(() => { toggleHoFView(); seleccionarPestanaListas('ganadores'); });
+  await ev(() => seleccionarPestanaListas('hof')); await page.waitForTimeout(200);
+  check(await ev(() => document.querySelectorAll('#hallOfFameList > li.custom-item').length === 57 && !isHoFExpanded), 'horizontal: Hall of Fame entero sin desplegar');
+  await ev(() => seleccionarPestanaListas('ganadores'));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(200);
   check(await ev(() => { const t = document.querySelector('.tarjeta-instrucciones').getBoundingClientRect(); return t.height < 600; }), 'móvil: la tarjeta del buscador no se estira');
   check(await ev(() => getComputedStyle(document.getElementById('colListas')).position !== 'sticky'), 'móvil en vertical: las listas siguen en la página, como antes');
+  await ev(() => { seleccionarPestanaListas('hof'); toggleHoFView(); }); await page.waitForTimeout(400);
+  await ev(() => window.scrollTo(0, document.getElementById('hallOfFameCard').offsetTop + 900)); await page.waitForTimeout(300);
+  check(await ev(() => { const b = document.getElementById('btnToggleHoF').getBoundingClientRect(), barra = document.querySelector('.barra-accesos').getBoundingClientRect(); return document.getElementById('btnToggleHoF').textContent.includes('Mostrar') && b.bottom <= barra.top && barra.top - b.bottom < 20; }), 'móvil: a mitad de una lista desplegada, el botón de recogerla está encima de la barra');
+  await ev(() => { toggleHoFView(); seleccionarPestanaListas('ganadores'); window.scrollTo(0, 0); });
 
   // ===== PC: la recreativa en marcha ocupa el hueco de la tarjeta del ganador =====
   const sorteoAntes = await db('sorteo_actual');

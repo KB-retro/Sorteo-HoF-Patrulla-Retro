@@ -197,7 +197,8 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
 - **Cabecera en horizontal**: rechazada la versión con el logo a la izquierda (descentrada). Aprobada la versión centrada y más pequeña (PR #28); en el PR #29 se mantiene centrada, con el buscador y «Lista de Participantes» en una fila.
 - **Rediseño (PR #29)**, aprobado con maquetas en 18 pantallas:
   - estilo **«recreativa de neón»** (elegido frente a «menú de consola de 16 bits»);
-  - las listas no estiran la página: en PC y en horizontal van en pestañas dentro de un panel del alto de la pantalla y se desplazan dentro;
+  - las listas no estiran la página: en PC y en horizontal van en pestañas dentro de un panel que acaba a la misma altura que la columna del sorteo (como mucho, el alto de la pantalla); se ven enteras, sin «Ver todo», y se desplazan dentro. En el móvil en vertical siguen los 3 primeros con «Ver todo» (el botón de recoger queda fijo encima de la barra);
+  - botón «📺 CRT» arriba a la derecha para quitar las líneas de barrido (legibilidad); se recuerda en cada navegador;
   - el panel de admin es una **ventana con pestañas** (Programar sorteo, Copias de seguridad, Ajustes avanzados). «Cerrar panel»/Escape solo la apartan: se sigue en modo admin (borrar del historial, tiradas de prueba) y el botón flotante «Panel» la reabre. Salir del modo admin: 3 clics en el logo o «Cerrar sesión».
 - **Repositorio de la web público** (lo necesita GitHub Pages gratis); el de
   copias es privado.
