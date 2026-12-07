@@ -12,16 +12,16 @@
     <meta property="og:title" content="🏆 Sorteo HoF Patrulla Retro">
     <meta property="og:description" content="Entra para ver la cuenta atrás en directo y el resultado del sorteo de la Patrulla Retro.">
     <meta property="og:url" content="https://kb-retro.github.io/Sorteo-HoF-Patrulla-Retro/">
-    <meta property="og:image" content="https://kb-retro.github.io/Sorteo-HoF-Patrulla-Retro/logo.png?v=2">
-    <meta property="og:image:secure_url" content="https://kb-retro.github.io/Sorteo-HoF-Patrulla-Retro/logo.png?v=2">
-    <meta property="og:image:type" content="image/png">
-    <meta property="og:image:width" content="600">
-    <meta property="og:image:height" content="600">
+    <meta property="og:image" content="https://kb-retro.github.io/Sorteo-HoF-Patrulla-Retro/vista-previa.jpg?v=1">
+    <meta property="og:image:secure_url" content="https://kb-retro.github.io/Sorteo-HoF-Patrulla-Retro/vista-previa.jpg?v=1">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
 
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="🏆 Sorteo HoF Patrulla Retro">
     <meta name="twitter:description" content="Entra para ver la cuenta atrás en directo y el resultado del sorteo de la Patrulla Retro.">
-    <meta name="twitter:image" content="https://kb-retro.github.io/Sorteo-HoF-Patrulla-Retro/logo.png?v=2">
+    <meta name="twitter:image" content="https://kb-retro.github.io/Sorteo-HoF-Patrulla-Retro/vista-previa.jpg?v=1">
 
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="icono-180.png">
@@ -34,12 +34,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="Sorteo HoF">
 
-    <!-- CANVAS-CONFETTI CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.js" integrity="sha384-/Ko/tqVwPYurnBe+Mj8WWw+39WmyOZn/kU+neqXn4hRxGI575k07mB/hIekAT51+" crossorigin="anonymous"></script>
-
-    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <!-- Los scripts de Firebase y del confeti van al final del body, justo antes
+         del script principal: así la página se pinta sin esperar a descargarlos. -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 
     <style>
         :root {
@@ -826,6 +824,16 @@
         .estado-sorteo.directo { border-color: var(--danger); color: #fecaca; animation: latido 1.4s ease-in-out infinite; }
         .estado-sorteo.ganador { border-color: var(--gold); color: #fde68a; }
         .estado-sorteo.pendiente { color: var(--muted); }
+        .aviso-sin-conexion {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 2000; padding: 6px 12px; text-align: center;
+            font-size: .85rem; font-weight: bold; color: #1f2937; background: var(--warning);
+        }
+        .btn-calendario {
+            display: inline-flex; align-items: center; gap: 4px; width: auto; margin: 0 0 0 8px; padding: 2px 8px; vertical-align: middle;
+            font-size: .78rem; line-height: 1.4; border-radius: 999px; background: rgba(139,92,246,.18);
+            border: 1px solid rgba(139,92,246,.7); color: var(--text); box-shadow: none; cursor: pointer;
+        }
+        .btn-calendario:hover, .btn-calendario:focus-visible { background: rgba(139,92,246,.4); }
         @keyframes latido { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.45); } 50% { box-shadow: 0 0 0 6px rgba(239,68,68,0); } }
 
         /* Barra de accesos rápidos */
@@ -974,6 +982,8 @@
             .winner-name { font-size: 1.7rem; }
             .estado-sorteo { font-size: .82rem; padding: 6px 12px; }
             .estado-largo { display: none; }
+            .btn-calendario { margin-left: 6px; padding: 1px 6px; }
+            .estado-sorteo { padding-left: 10px; padding-right: 10px; }
             .slot-marquee { font-size: .95rem; letter-spacing: 1px; white-space: nowrap; }
         }
 
@@ -1284,6 +1294,8 @@
 </head>
 <body>
 
+<div id="avisoSinConexion" class="aviso-sin-conexion hidden" role="status">📴 Sin conexión: los datos pueden no estar al día.</div>
+
 <button type="button" id="botonCRT" class="boton-crt" onclick="alternarEfectoCRT()" aria-pressed="true" title="Activar o quitar las líneas de pantalla antigua (mejor legibilidad)">📺 CRT <span class="crt-estado"></span></button>
 
 <div class="container">
@@ -1291,7 +1303,7 @@
         <img src="logo.webp" width="320" height="320" alt="Logo Patrulla Retro" class="header-logo" onclick="contarClicksAdmin()">
         <h1 id="mainTitle">Hall of Fame Patrulla Retro</h1>
 
-        <div id="estadoSorteo" class="estado-sorteo hidden" aria-live="polite"></div>
+        <div id="estadoSorteo" class="estado-sorteo hidden"><span id="estadoSorteoTexto" aria-live="polite"></span><button type="button" id="botonCalendario" class="btn-calendario hidden" onclick="anadirSorteoAlCalendario()" title="Añadir el sorteo al calendario" aria-label="Añadir el sorteo al calendario"><span aria-hidden="true">📅</span><span class="estado-largo">Calendario</span></button></div>
 
         <div class="buscador-global" id="buscadorGlobalCaja">
             <input type="search" id="buscadorGlobal" placeholder="🔍 Busca un @usuario o un juego" autocomplete="off" oninput="buscarGlobal()" onfocus="buscarGlobal()" aria-label="Buscar un usuario o un juego">
@@ -1384,7 +1396,7 @@
                 🔍 <b>Comprobar si un juego ya ha sido elegido:</b>
             </label>
             <div class="search-input-wrapper">
-                <input type="text" id="gameSearchInput" placeholder="Nombre del juego (mín. 4 letras)" oninput="comprobarJuegoEnSheets()" autocomplete="off">
+                <input type="text" id="gameSearchInput" aria-label="Buscar si un juego ya ha salido" placeholder="Nombre del juego (mín. 4 letras)" oninput="comprobarJuegoEnSheets()" autocomplete="off">
                 <button type="button" id="micBtn" class="mic-btn" onclick="activarBusquedaVoz()" title="Búsqueda por voz">🎤</button>
                 <div id="customSuggestions" class="custom-suggestions-dropdown"></div>
             </div>
@@ -1410,7 +1422,7 @@
     <div id="winnersCountCard" class="card">
         <h3>🏆 Ganadores 🏆</h3>
         <div class="buscador-lista" style="margin-top: 10px; margin-bottom: 10px;">
-            <input type="text" id="winnersSearchInput" placeholder="🔍 Buscar usuario (@usuario)..." oninput="buscarEnWinners()" autocomplete="off" style="font-size: 0.85rem; padding: 8px 12px;">
+            <input type="text" id="winnersSearchInput" aria-label="Buscar usuario en Ganadores" placeholder="🔍 Buscar usuario (@usuario)..." oninput="buscarEnWinners()" autocomplete="off" style="font-size: 0.85rem; padding: 8px 12px;">
         </div>
         <ul id="winnersCountList" class="custom-list">
             <li class="esqueleto"></li><li class="esqueleto"></li><li class="esqueleto"></li>
@@ -1430,7 +1442,7 @@
     <div id="hallOfFameCard" class="card">
         <h3>👾 Hall of Fame 👾</h3>
         <div class="buscador-lista" style="margin-top: 10px; margin-bottom: 10px;">
-            <input type="text" id="hofSearchInput" placeholder="🔍 Buscar usuario (@usuario)..." oninput="buscarEnHoF()" autocomplete="off" style="font-size: 0.85rem; padding: 8px 12px;">
+            <input type="text" id="hofSearchInput" aria-label="Buscar usuario en el Hall of Fame" placeholder="🔍 Buscar usuario (@usuario)..." oninput="buscarEnHoF()" autocomplete="off" style="font-size: 0.85rem; padding: 8px 12px;">
         </div>
         <ul id="hallOfFameList" class="custom-list">
             <li class="esqueleto"></li><li class="esqueleto"></li><li class="esqueleto"></li>
@@ -1441,7 +1453,7 @@
     <div id="historyCard" class="card">
         <h3>📜 Historial de Ganadores 📜</h3>
         <div class="buscador-lista" style="margin-top: 10px; margin-bottom: 10px;">
-            <input type="text" id="historySearchInput" placeholder="🔍 Buscar usuario o mes..." oninput="buscarEnHistorial()" autocomplete="off" style="font-size: 0.85rem; padding: 8px 12px;">
+            <input type="text" id="historySearchInput" aria-label="Buscar usuario o mes en el Historial" placeholder="🔍 Buscar usuario o mes..." oninput="buscarEnHistorial()" autocomplete="off" style="font-size: 0.85rem; padding: 8px 12px;">
         </div>
         <ul id="historyList" class="custom-list">
             <li class="esqueleto"></li><li class="esqueleto"></li><li class="esqueleto"></li>
@@ -1626,7 +1638,7 @@
             <div class="admin-section bloque-ajustes">
                 <div class="bloque-titulo">➕ Añadir ganadores anteriores</div>
                 <p class="paso-ayuda">Escribe los usuarios y, si quieres, el mes y año en que ganaron.</p>
-                <textarea id="manualUserAdmin" class="textarea-corta" placeholder="@usuario1&#10;@usuario2, @usuario3"></textarea>
+                <textarea id="manualUserAdmin" aria-label="Ganadores anteriores que añadir al historial" class="textarea-corta" placeholder="@usuario1&#10;@usuario2, @usuario3"></textarea>
                 <label class="campo-etiqueta">📅 Mes y año del premio <small>(opcional)</small></label>
                 <input type="hidden" id="manualWinnerMonth" value="">
                 <div class="retro-time-picker" id="retroMonthPicker" style="margin-top: 4px; margin-bottom: 8px;">
@@ -1694,7 +1706,7 @@
             <div class="admin-section bloque-ajustes">
                 <p class="paso-ayuda" style="margin-top:0;">Usuarios que han recibido una camiseta por cesión. Si vuelven a ganar, siguen contando como ganadores, pero sale el aviso de Campeón.</p>
                 <div class="fila-mes">
-                    <input type="text" id="giftUserInput" placeholder="@usuario" autocomplete="off">
+                    <input type="text" id="giftUserInput" aria-label="Usuario que ha recibido un regalo" placeholder="@usuario" autocomplete="off">
                     <button class="btn-amarillo" onclick="agregarRegalo()">🎁 Añadir</button>
                 </div>
                 <ul id="adminGiftsList" class="custom-list" style="margin-top: 10px;"></ul>
@@ -1705,7 +1717,7 @@
                 <summary><span class="grupo-titulo">👾 Hall of Fame</span></summary>
             <div class="admin-section bloque-ajustes">
                 <p class="paso-ayuda" style="margin-top:0;">Los juegos se suman solos al programar o hacer el sorteo. Aquí puedes corregirlo a mano con el formato <b>@usuario = cantidad</b>.</p>
-                <textarea id="hofManualInput" placeholder="@M_1_c_h_3_l = 15&#10;@cerebrosolido = 8" style="height: 80px;" onfocus="isHoFEditing = true;" onblur="isHoFEditing = false;"></textarea>
+                <textarea id="hofManualInput" aria-label="Hall of Fame: usuario = cantidad de juegos" placeholder="@M_1_c_h_3_l = 15&#10;@cerebrosolido = 8" style="height: 80px;" onfocus="isHoFEditing = true;" onblur="isHoFEditing = false;"></textarea>
                 <button class="btn-primario" onclick="guardarHoFManual()">💾 Sobrescribir Hall of Fame</button>
             </div>
             </details>
@@ -1777,7 +1789,7 @@
     <div class="modal-card">
         <h2 style="color: var(--gold); margin-top: 0; margin-bottom: 5px;">📊 Lista de Participantes</h2>
         <div id="uniqueUsersCount" style="color: var(--success); font-size: 0.9rem; font-weight: bold; margin-bottom: 10px;">Calculando...</div>
-        <input type="text" id="buscarmeInput" placeholder="🙋 ¿Estás en el sorteo? Escribe tu @usuario" oninput="buscarmeEnSorteo()" autocomplete="off" style="font-size:0.9rem;">
+        <input type="text" id="buscarmeInput" aria-label="Tu usuario de Telegram para ver si estás en el sorteo" placeholder="🙋 ¿Estás en el sorteo? Escribe tu @usuario" oninput="buscarmeEnSorteo()" autocomplete="off" style="font-size:0.9rem;">
         <div id="buscarmeResultado" class="buscarme-resultado hidden"></div>
         <ul id="participantsListModal" class="credits-list" style="margin: 5px 0 15px 0; max-height: 50vh;">
             <li class="custom-item" style="justify-content: center; color: var(--muted);">Cargando participantes...</li>
@@ -1786,6 +1798,12 @@
     </div>
 </div>
 
+<!-- Confeti y Firebase (antes del script principal, que los usa) -->
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.js" integrity="sha384-/Ko/tqVwPYurnBe+Mj8WWw+39WmyOZn/kU+neqXn4hRxGI575k07mB/hIekAT51+" crossorigin="anonymous"></script>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script>
     // ============================================================
     //  CONFIGURACIÓN DE FIREBASE
@@ -1813,6 +1831,7 @@
     //  VARIABLES GLOBALES
     // ============================================================
     const MI_CLOUDFLARE_WORKER = "https://dawn-band-8bc8.microbiops.workers.dev";
+    const URL_WEB_SORTEO = "https://kb-retro.github.io/Sorteo-HoF-Patrulla-Retro/";
     const GOOGLE_SHEETS_CSV_URL = "https://docs.google.com/spreadsheets/d/1JApebwPe9J_fbS_hnQBHHElSlELlWiAjxdvDJQ8yw2E/export?format=csv";
 
     let actualGanadorUser = "";
@@ -2006,29 +2025,43 @@
         return historyToRender;
     }
 
+    // Número de versión de cada lista de datos (una lista nueva, un número nuevo)
+    const versionesDeListas = new WeakMap();
+    let siguienteVersionDeLista = 1;
+    function versionDeLista(lista) {
+        if (!lista || typeof lista !== 'object') return 0;
+        if (!versionesDeListas.has(lista)) versionesDeListas.set(lista, siguienteVersionDeLista++);
+        return versionesDeListas.get(lista);
+    }
+
     function refrescarHistorialAntiSpoiler() {
     try {
         let historyToRender = obtenerHistorialVisible();
         let hofToRender = rawHoFItems || [];
 
-        // @Pepe y @pepe son la misma persona: se cuenta sin distinguir mayúsculas
-        // y se muestra el nombre tal como aparece en su victoria más reciente.
-        let mapaConteo = {};
-        historyToRender.forEach(function(item) {
-            if(item && !item.especial && item.user) {
-                const userKey = String(item.user).toLowerCase();
-                if (!mapaConteo[userKey]) mapaConteo[userKey] = { user: item.user, total: 0 };
-                mapaConteo[userKey].total++;
-            }
-        });
-        let winnersCountToRender = Object.values(mapaConteo).sort((a, b) => b.total - a.total);
-
-        const newStateWinners = JSON.stringify({ exp: isWinnersExpanded || listasEnPanel(), list: winnersCountToRender, query: winnersSearchQuery });
-        const newStateHistory = JSON.stringify({ exp: isHistoryExpanded || listasEnPanel(), list: historyToRender, query: historySearchQuery });
-        const newStateHoF = JSON.stringify({ exp: isHoFExpanded || listasEnPanel(), list: hofToRender, query: hofSearchQuery });
+        // Las listas solo se redibujan si algo cambia. En vez de comparar el
+        // historial entero cada segundo (cada sorteo guarda sus participantes y
+        // crece cada mes), se compara qué versión de los datos se ve: Firebase
+        // crea una lista nueva en cada cambio, y lo visible es esa lista o una
+        // parte de ella (sin los sorteos aún por revelar), que se distingue por
+        // cuántos elementos tiene.
+        const versionHist = versionDeLista(rawHistoryItems) + '.' + historyToRender.length;
+        const newStateWinners = JSON.stringify({ exp: isWinnersExpanded || listasEnPanel(), v: versionHist, query: winnersSearchQuery });
+        const newStateHistory = JSON.stringify({ exp: isHistoryExpanded || listasEnPanel(), v: versionHist, query: historySearchQuery });
+        const newStateHoF = JSON.stringify({ exp: isHoFExpanded || listasEnPanel(), v: versionDeLista(rawHoFItems), query: hofSearchQuery });
 
         if (historialCargado && lastRenderedWinnersState !== newStateWinners) {
-            renderWinnersList(winnersCountToRender);
+            // @Pepe y @pepe son la misma persona: se cuenta sin distinguir mayúsculas
+            // y se muestra el nombre tal como aparece en su victoria más reciente.
+            const mapaConteo = {};
+            historyToRender.forEach(function(item) {
+                if(item && !item.especial && item.user) {
+                    const userKey = String(item.user).toLowerCase();
+                    if (!mapaConteo[userKey]) mapaConteo[userKey] = { user: item.user, total: 0 };
+                    mapaConteo[userKey].total++;
+                }
+            });
+            renderWinnersList(Object.values(mapaConteo).sort((a, b) => b.total - a.total));
             lastRenderedWinnersState = newStateWinners;
         }
 
@@ -2671,8 +2704,18 @@
         return txt.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     }
 
-    async function obtenerJuegosDesdeSheets() {
-        if (cacheJuegosSheets && (Date.now() - ultimaCargaSheets < 30000)) return cacheJuegosSheets;
+    // Si ya hay una descarga en marcha (al escribir rápido), se espera a esa
+    // en lugar de pedir la hoja otra vez.
+    let descargaJuegosSheets = null;
+    function obtenerJuegosDesdeSheets() {
+        if (cacheJuegosSheets && (Date.now() - ultimaCargaSheets < 30000)) return Promise.resolve(cacheJuegosSheets);
+        if (!descargaJuegosSheets) {
+            descargaJuegosSheets = descargarJuegosDesdeSheets().finally(() => { descargaJuegosSheets = null; });
+        }
+        return descargaJuegosSheets;
+    }
+
+    async function descargarJuegosDesdeSheets() {
         try {
             const res = await fetch(GOOGLE_SHEETS_CSV_URL + "&t=" + Date.now());
             if (!res.ok) throw new Error("Error al leer Sheets");
@@ -3403,12 +3446,50 @@
             }
         }
 
+        // Día del sorteo anunciado en el canal: el mensaje más reciente que lo
+        // diga con una fecha por delante (las fechas ya pasadas se saltan, por
+        // ejemplo un mensaje posterior que hable del sorteo ya hecho).
+        let fechaSorteo = null;
+        for (let i = mensajes.length - 1; i >= 0 && !fechaSorteo; i--) {
+            const f = extraerFechaSorteo(textoTelegram(mensajes[i]));
+            if (f && f > Date.now()) fechaSorteo = f;
+        }
+
         return {
             juegosMes: mensualesRecientes.filter((x,i,a) =>
                 a.findIndex(y => y.titulo.toLowerCase() === x.titulo.toLowerCase()) === i
             ),
-            juegosArcade: arcades
+            juegosArcade: arcades,
+            fechaSorteo: fechaSorteo
         };
+    }
+
+    // Hora de España (día, mes 0-11, hora...) → milisegundos, con horario de verano.
+    function horaEspanaAMs(anio, mes, dia, hora, minuto) {
+        const enMadrid = ms => {
+            const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+                .formatToParts(ms).reduce((o, x) => (o[x.type] = x.value, o), {});
+            return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+        };
+        const buscado = Date.UTC(anio, mes, dia, hora, minuto);
+        let ms = buscado - (enMadrid(buscado) - buscado);
+        ms += buscado - enMadrid(ms);   // ajuste si el cambio de hora cae en medio
+        return ms;
+    }
+
+    // "…el día 31 de Diciembre del 2026 a las 21:00" (en un mensaje que hable
+    // del sorteo) → milisegundos; null si no lo encuentra. Sin año, el más cercano.
+    function extraerFechaSorteo(texto) {
+        const t = normalizarTexto(texto).replace(/\s+/g, ' ');
+        if (!/sorteo/.test(t)) return null;
+        const m = /\bdia (\d{1,2}) de ([a-z]+)(?: (?:de|del) (?:ano )?(\d{4}))?,? a las (\d{1,2})(?:[:.h](\d{2}))?/.exec(t);
+        if (!m) return null;
+        const mes = nombresMeses.findIndex(n => normalizarTexto(n) === m[2]);
+        const dia = Number(m[1]), hora = Number(m[4]), minuto = Number(m[5] || 0);
+        if (mes < 0 || dia < 1 || dia > 31 || hora > 23 || minuto > 59) return null;
+        let anio = m[3] ? Number(m[3]) : new Date().getFullYear();
+        if (!m[3] && horaEspanaAMs(anio, mes, dia, hora, minuto) < Date.now() - 180 * 86400000) anio++;
+        return horaEspanaAMs(anio, mes, dia, hora, minuto);
     }
 
     // Enlace de búsqueda en MobyGames.
@@ -3431,6 +3512,9 @@
 
         lm.innerHTML = "";
         la.innerHTML = "";
+        // Día del sorteo anunciado en el canal: para la franja y el botón del calendario
+        // (la franja se actualiza sola en el siguiente segundo)
+        fechaSorteoTelegram = Number(data.fechaSorteo) > 0 ? { inicio: Number(data.fechaSorteo), mes: mes || '' } : null;
         const jm = Array.isArray(data.juegosMes) ? data.juegosMes : [];
         const ja = Array.isArray(data.juegosArcade) ? data.juegosArcade : [];
 
@@ -3477,6 +3561,7 @@
                 mes: mes,
                 juegosMes: datos.juegosMes,
                 juegosArcade: datos.juegosArcade,
+                fechaSorteo: datos.fechaSorteo || null,
                 timestamp: Date.now(),
                 version: VERSION_JUEGOS
             });
@@ -3495,23 +3580,45 @@
     let mesCargado = false;
     let juegosBuscadosMes = "";
     // Formato de los juegos guardados. 2: incluye la duración de cada juego.
+    // 3: incluye el día del sorteo anunciado en el canal.
     // Los guardados con un formato anterior se vuelven a leer de Telegram una vez.
-    const VERSION_JUEGOS = 2;
+    const VERSION_JUEGOS = 3;
+
+    // Si no se sabe el día del próximo sorteo, en cada visita se mira el canal
+    // una vez más por si ya se ha anunciado (usa la copia de 1 minuto del Worker).
+    let fechaBuscadaEnEstaVisita = false;
 
     function actualizarJuegosDelMes() {
         const d = datosJuegosGuardados;
         if (d && (!mesSorteoActivo || !d.mes || d.mes === mesSorteoActivo)) {
-            mostrarJuegosMesYArcade({ juegosMes: d.juegosMes || [], juegosArcade: d.juegosArcade || [] }, d.mes || mesSorteoActivo);
-            if ((Number(d.version) || 0) >= VERSION_JUEGOS) return;
+            mostrarJuegosMesYArcade({ juegosMes: d.juegosMes || [], juegosArcade: d.juegosArcade || [], fechaSorteo: d.fechaSorteo || null }, d.mes || mesSorteoActivo);
+            if ((Number(d.version) || 0) >= VERSION_JUEGOS) {
+                // Juegos al día: solo se mira el canal (una vez) si falta el día del sorteo,
+                // y entonces se actualiza solo la fecha, sin tocar los juegos guardados.
+                if (Number(d.fechaSorteo) > Date.now() || fechaBuscadaEnEstaVisita || !mesCargado) return;
+                fechaBuscadaEnEstaVisita = true;
+                const mesFecha = mesSorteoActivo || d.mes;
+                obtenerJuegosMesYArcade(mesFecha).then(function(datos) {
+                    if (!datos.fechaSorteo || datosJuegosGuardados !== d) return;
+                    const conFecha = Object.assign({}, d, { fechaSorteo: datos.fechaSorteo });
+                    mostrarJuegosMesYArcade(conFecha, d.mes || mesFecha);
+                    if (usuarioAdmin) db.ref("juegos_proximo_sorteo/fechaSorteo").set(datos.fechaSorteo)
+                        .catch(error => console.error("Error guardando el día del sorteo:", error));
+                }).catch(function(error) {
+                    console.error("Error buscando el día del sorteo en Telegram:", error);
+                });
+                return;
+            }
         }
         if (!mesCargado || !mesSorteoActivo || juegosBuscadosMes === mesSorteoActivo) return;
         const mes = mesSorteoActivo;
         juegosBuscadosMes = mes;
+        fechaBuscadaEnEstaVisita = true;
         obtenerJuegosMesYArcade(mes).then(function(datos) {
             if (mes !== mesSorteoActivo) return;
             mostrarJuegosMesYArcade(datos, mes);
             if (usuarioAdmin) {
-                db.ref("juegos_proximo_sorteo").set({ mes: mes, juegosMes: datos.juegosMes, juegosArcade: datos.juegosArcade, timestamp: Date.now(), version: VERSION_JUEGOS })
+                db.ref("juegos_proximo_sorteo").set({ mes: mes, juegosMes: datos.juegosMes, juegosArcade: datos.juegosArcade, fechaSorteo: datos.fechaSorteo || null, timestamp: Date.now(), version: VERSION_JUEGOS })
                     .catch(error => console.error("Error guardando los juegos del mes:", error));
             }
         }).catch(function(error) {
@@ -4021,7 +4128,7 @@
                 const queSorteo = mesSorteoActivo
                     ? '<span class="estado-largo">Sorteo de </span>' + escapeHtmlSimple(mesSorteoActivo) + ': '
                     : '<span class="estado-largo">Próximo sorteo: </span>';
-                html = prefijo + '⏳ ' + queSorteo + '<b>' + escapeHtmlSimple(dia) + ' · ' + escapeHtmlSimple(hora) + '</b> · faltan <b>' + textoFaltan(falta) + '</b>';
+                html = prefijo + '⏳ ' + queSorteo + '<b>' + escapeHtmlSimple(dia) + ' · ' + escapeHtmlSimple(hora) + '</b> · <span class="estado-largo">faltan </span><b>' + textoFaltan(falta) + '</b>';
             } else {
                 clase = 'directo';
                 html = prefijo + '🔴 ¡Sorteo en directo!';
@@ -4039,11 +4146,102 @@
             html = prefijo + '⏳ Sorteo de ' + escapeHtmlSimple(mesSorteoActivo) + ': pendiente de programar';
         }
 
-        const estado = clase + '|' + html;
+        // Botón del calendario: con un sorteo real programado o, si aún no se ha
+        // programado, con el día que se ha anunciado en el canal de Telegram.
+        const evento = esPrueba ? null : datosEventoSorteo(ahora);
+        if (evento && evento.anunciado && clase === 'pendiente') {
+            const fecha = new Date(evento.inicio);
+            html = '⏳ <span class="estado-largo">Sorteo de </span>' + escapeHtmlSimple(evento.mes || mesSorteoActivo) + ': <b>' + escapeHtmlSimple(textoDiaHora(fecha)) + '</b><span class="estado-largo"> (anunciado en el canal)</span>';
+            clase = 'proximo';
+        }
+        const conCalendario = !!evento && (clase === 'proximo');
+
+        const estado = clase + '|' + html + '|' + conCalendario;
         if (estado === ultimoEstadoSorteo) return;
         ultimoEstadoSorteo = estado;
         el.className = 'estado-sorteo ' + clase + (html ? '' : ' hidden');
-        el.innerHTML = html;
+        const texto = document.getElementById('estadoSorteoTexto');
+        if (texto) texto.innerHTML = html; else el.innerHTML = html;
+        const boton = document.getElementById('botonCalendario');
+        if (boton) boton.classList.toggle('hidden', !conCalendario);
+    }
+
+    function textoDiaHora(fecha) {
+        const dia = fecha.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace(',', '');
+        const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+        return dia + ' · ' + hora;
+    }
+
+    // ============================================================
+    //  AÑADIR EL SORTEO AL CALENDARIO
+    // ============================================================
+    // Día del sorteo anunciado en el canal de Telegram (ms), mientras no esté programado.
+    var fechaSorteoTelegram = null;   // var: se usa desde el listener de los juegos del mes
+
+    // { inicio (ms), mes, anunciado } del próximo sorteo, o null si no hay ninguno por delante.
+    function datosEventoSorteo(ahora) {
+        ahora = ahora || ahoraServidor();
+        const d = datosSorteoReal;
+        if (d && d.status === 'programado' && Number(d.targetTime) > ahora) {
+            return { inicio: Number(d.targetTime), mes: mesSorteoActivo || '', anunciado: false };
+        }
+        if (d && (d.status === 'procesando' || (d.ganador && (Number(d.revealAt) || 0) > ahora))) return null;
+        if (fechaSorteoTelegram && fechaSorteoTelegram.inicio > ahora) {
+            return { inicio: fechaSorteoTelegram.inicio, mes: mesSorteoActivo || fechaSorteoTelegram.mes || '', anunciado: true };
+        }
+        return null;
+    }
+
+    function fechaICS(ms) {
+        return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    }
+
+    function textoCalendarioICS(evento, ahora) {
+        const titulo = '🏆 Sorteo HoF Patrulla Retro' + (evento.mes ? ' (' + evento.mes + ')' : '');
+        const descripcion = 'Cuenta atrás y resultado en directo: ' + URL_WEB_SORTEO;
+        const esc = t => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+        return [
+            'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Patrulla Retro//Sorteo HoF//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+            'BEGIN:VEVENT',
+            'UID:sorteo-' + evento.inicio + '@patrulla-retro',
+            'DTSTAMP:' + fechaICS(ahora || Date.now()),
+            'DTSTART:' + fechaICS(evento.inicio),
+            'DTEND:' + fechaICS(evento.inicio + 15 * 60000),
+            'SUMMARY:' + esc(titulo),
+            'DESCRIPTION:' + esc(descripcion),
+            'URL:' + URL_WEB_SORTEO,
+            'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT1H', 'DESCRIPTION:' + esc(titulo + ' en 1 hora'), 'END:VALARM',
+            'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT10M', 'DESCRIPTION:' + esc(titulo + ' en 10 minutos'), 'END:VALARM',
+            'END:VEVENT', 'END:VCALENDAR', ''
+        ].join('\r\n');
+    }
+
+    function enlaceGoogleCalendar(evento) {
+        const titulo = '🏆 Sorteo HoF Patrulla Retro' + (evento.mes ? ' (' + evento.mes + ')' : '');
+        return 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+            '&text=' + encodeURIComponent(titulo) +
+            '&dates=' + fechaICS(evento.inicio) + '/' + fechaICS(evento.inicio + 15 * 60000) +
+            '&details=' + encodeURIComponent('Cuenta atrás y resultado en directo: ' + URL_WEB_SORTEO);
+    }
+
+    // En Android se abre Google Calendar (no importa archivos .ics); en el
+    // resto (iPhone, PC) se descarga un .ics con avisos 1 h y 10 min antes.
+    function anadirSorteoAlCalendario() {
+        const evento = datosEventoSorteo();
+        if (!evento) return alert('Ahora mismo no hay ningún sorteo con fecha por delante.');
+        if (/Android/i.test(navigator.userAgent)) {
+            window.open(enlaceGoogleCalendar(evento), '_blank', 'noopener');
+            return;
+        }
+        const blob = new Blob([textoCalendarioICS(evento)], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'sorteo-patrulla-retro.ics';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
     setInterval(actualizarEstadoSorteo, 1000);
 
@@ -5094,6 +5292,21 @@
         const btn = document.getElementById('instalarAppBtn');
         if (btn) btn.classList.add('hidden');
     });
+    // Sin conexión: la web (y la app instalada) se abre con la última versión
+    // guardada (sw.js) y se avisa de que los datos pueden no estar al día.
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        window.addEventListener('load', function() {
+            navigator.serviceWorker.register('sw.js').catch(error => console.warn('No se pudo activar el modo sin conexión:', error));
+        });
+    }
+    function actualizarAvisoSinConexion() {
+        const aviso = document.getElementById('avisoSinConexion');
+        if (aviso) aviso.classList.toggle('hidden', navigator.onLine !== false);
+    }
+    window.addEventListener('online', actualizarAvisoSinConexion);
+    window.addEventListener('offline', actualizarAvisoSinConexion);
+    actualizarAvisoSinConexion();
+
     async function instalarApp() {
         if (!avisoInstalacion) return;
         avisoInstalacion.prompt();

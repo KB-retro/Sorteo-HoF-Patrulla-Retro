@@ -3,7 +3,7 @@
 Documento de traspaso: qué es el proyecto, cómo funciona, cómo se trabaja en él
 y qué decisiones ha tomado el dueño. Pensado para quien continúe el trabajo
 (una persona u otra sesión de Claude). Estado a 7 de diciembre de 2026
-(`main` = PR #32 fusionado; PR #33 en curso).
+(`main` = PR #33 fusionado; PR #34 en curso).
 
 ## 1. Qué es
 
@@ -43,11 +43,13 @@ Telegram ──POST /telegram──> Worker: fotos que mencionan a @M_1_c_h_3_l
 
 | Archivo | Qué es |
 |---|---|
-| `index.html` | Toda la web (HTML + CSS + JS, ~5.300 líneas). Firebase compat SDK 9.22.0. |
+| `index.html` | Toda la web (HTML + CSS + JS, ~6.000 líneas). Firebase compat SDK 9.22.0. |
 | `worker/worker.js` | Worker de Cloudflare (~850 líneas). **No se despliega solo**: se pega a mano en Cloudflare. |
 | `firebase/reglas-database.json` | Reglas de Firebase (se pegan a mano en la consola). |
 | `fuentes/` | Fuente pixel art del título (Press Start 2P, licencia OFL). |
 | `manifest.webmanifest`, `icono-*.png` | App instalable (PWA). |
+| `sw.js` | Modo sin conexión: guarda la web y la sirve si no hay red (siempre intenta primero la red). Al cambiar la lista de archivos que guarda, subir `CACHE` (`sorteo-hof-v1` → `v2`). |
+| `vista-previa.jpg` | Imagen que muestran WhatsApp/Telegram al compartir el enlace (1200×630, ~90 KB). |
 | `tests/` | Pruebas automáticas (ver §6). |
 | `.github/workflows/pruebas.yml` | Ejecuta las pruebas en cada PR y en cada push a `main`. |
 
@@ -185,6 +187,7 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
 | #31 | Panel de admin sin pestañas y con desplegables (al dueño no le gustó; lo deshace el #32). |
 | #32 | Panel de admin: vuelven las pestañas de siempre. En «Programar sorteo», primero el paso de programar (a la vista) y después Tipo, Participantes y Mes, cerrados en desplegables con su resumen a la derecha. En Copias y Ajustes, sus secciones de siempre, cada una en un desplegable cerrado. |
 | #33 | Quitado el botón «📊 Estadísticas antiguas» (ya no hacía falta) y su archivo `datos/estadisticas-antiguas.json`. |
+| #34 | Mejoras de la revisión: las listas ya no comparan todo el historial cada segundo; imagen de vista previa ligera (`vista-previa.jpg`, 1200×630) al compartir el enlace; modo sin conexión (`sw.js`) con aviso «Sin conexión»; Firebase se carga sin bloquear el pintado; el buscador de juegos descarga la hoja una sola vez; etiquetas para lectores de pantalla; botón «📅 Calendario» en la franja (Google Calendar en Android, .ics en el resto) con el sorteo programado o, si aún no lo está, con el día anunciado en el canal («…el día 31 de Diciembre del 2026 a las 21:00»), que se lee junto a los juegos del mes (solo fechas futuras; si falta, cada visita mira el canal una vez y añade solo la fecha). |
 
 ## 8. Decisiones del dueño (no volver a proponer sin motivo)
 
