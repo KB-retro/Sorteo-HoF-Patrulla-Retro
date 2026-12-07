@@ -1141,19 +1141,6 @@
         .admin-cabeza h2 { margin: 0 auto 0 0; text-align: left; }
         .admin-cabeza .admin-usuario { padding: 0; border: 0; background: transparent; }
         .admin-cerrar { width: auto; margin: 0; padding: 6px 12px; background: #334155; font-size: .85rem; }
-        .admin-cabeza { padding-bottom: 12px; }
-        /* Contenido en una sola columna, no demasiado ancha */
-        #adminPanel:not(.hidden) { max-width: 980px; bottom: auto; max-height: calc(100vh - 20px); }
-        @media (min-width: 760px) { #adminPanel:not(.hidden) { max-height: calc(100vh - 40px); } }
-        /* "Programar sorteo": lo principal, destacado */
-        .paso-principal { border-width: 2px !important; }
-        .paso-principal > .paso-titulo { font-size: 1.05rem; }
-        .resumen-programar {
-            margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: rgba(2,6,23,.6);
-            font-size: .85rem; line-height: 1.5; color: var(--text);
-        }
-        .resumen-programar .aviso-especial { color: #fbbf24; font-weight: bold; }
-        .resumen-programar .aviso-prueba { color: #67e8f9; font-weight: bold; }
         /* Desplegables cerrados con su resumen a la derecha */
         .admin-desplegable { padding: 0 !important; }
         .admin-desplegable > summary {
@@ -1161,9 +1148,9 @@
             padding: 12px; cursor: pointer; list-style: none; user-select: none;
         }
         .admin-desplegable > summary::-webkit-details-marker { display: none; }
-        .admin-desplegable > summary .paso-titulo { margin: 0; }
-        .admin-desplegable > summary .paso-titulo::before { content: "▸"; display: inline-block; width: 1em; transition: transform .2s; }
-        .admin-desplegable[open] > summary .paso-titulo::before { transform: rotate(90deg); }
+        .admin-desplegable > summary .paso-titulo, .admin-desplegable > summary .bloque-titulo { margin: 0; }
+        .admin-desplegable > summary .paso-titulo::before, .admin-desplegable > summary .bloque-titulo::before, .admin-desplegable > summary .grupo-titulo::before { content: "▸"; display: inline-block; width: 1em; transition: transform .2s; }
+        .admin-desplegable[open] > summary .paso-titulo::before, .admin-desplegable[open] > summary .bloque-titulo::before, .admin-desplegable[open] > summary .grupo-titulo::before { transform: rotate(90deg); }
         .admin-desplegable > summary:hover, .admin-desplegable > summary:focus-visible { background: rgba(139,92,246,.12); outline: none; border-radius: 12px; }
         .resumen-paso { margin-left: auto; color: var(--muted); font-size: .8rem; font-weight: bold; text-align: right; }
         .resumen-paso.aviso-especial { color: #fbbf24; }
@@ -1172,21 +1159,38 @@
         .admin-desplegable[open] > :not(summary) { max-width: calc(100% - 24px); box-sizing: border-box; }
         .admin-desplegable[open] > .admin-btn, .admin-desplegable[open] > textarea { width: calc(100% - 24px); }
         .admin-desplegable[open] { padding-bottom: 12px !important; }
-        .admin-ajustes > .admin-desplegable { margin-bottom: 10px; }
-        .backup-settings-wrapper, .advanced-settings-wrapper {
-            display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 12px; align-items: start;
+        .admin-desplegable.bloque-ajustes, .admin-desplegable.grupo-desplegable { margin-bottom: 10px; }
+        .admin-desplegable.bloque-ajustes > summary { padding: 10px 12px; }
+        .grupo-desplegable > summary .grupo-titulo { margin: 0; }
+        .grupo-desplegable[open] > .admin-section { margin-left: 12px; margin-right: 12px; }
+        .admin-tabs { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+        .admin-tab {
+            flex: 0 0 auto; width: auto; margin: 0; padding: 10px 16px; border: 1px solid transparent; border-bottom: 0;
+            border-radius: 10px 10px 0 0; background: transparent; color: var(--muted); font-weight: bold; font-size: .85rem; white-space: nowrap;
         }
-        .backup-settings-wrapper > *, .advanced-settings-wrapper > .bloque-ajustes { margin: 0; }
-        .advanced-settings-wrapper > .grupo-titulo { grid-column: 1 / -1; margin-bottom: -4px; }
-        /* En el móvil: título y "Cerrar" arriba y la sesión debajo */
+        .admin-tab.activa { background: #1e293b; color: #fff; border-color: #334155; }
+        #adminPanel[data-atab="programar"] .admin-ajustes,
+        #adminPanel:not([data-atab="programar"]) .admin-programar,
+        #adminPanel[data-atab="copias"] #advancedSettingsWrapper,
+        #adminPanel[data-atab="ajustes"] #backupSettingsWrapper { display: none; }
+        /* Copias y Ajustes: una sección debajo de otra, cada una en su desplegable cerrado */
+        .backup-settings-wrapper, .advanced-settings-wrapper { display: block; }
+        .grupo-desplegable { border-radius: 12px; }
+        .grupo-desplegable > summary { padding: 12px; }
+        .grupo-desplegable > summary .grupo-titulo { font-size: .8rem; }
+        .grupo-desplegable[open] > .bloque-ajustes { margin-bottom: 10px; }
+        /* En el móvil: título y "Cerrar" arriba, la sesión debajo y las tres pestañas a partes iguales */
         @media (max-width: 600px) {
             .admin-cabeza h2 { order: 1; flex: 1 1 0; min-width: 0; font-size: .95rem; }
             .card .admin-cabeza h2 { font-size: .72rem; }
             .admin-cerrar { order: 2; }
             .admin-cabeza .admin-usuario { order: 3; flex: 0 0 100%; }
+            .admin-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .admin-tab { white-space: normal; padding: 8px 4px; text-align: center; line-height: 1.5; }
         }
         @media (min-width: 760px) {
             #adminPanel:not(.hidden) { inset: 20px; }
+            /* Los cuatro pasos en dos columnas: la lista de participantes a la derecha */
             .admin-programar #listInput { height: calc(36vh / var(--zoom)); }
         }
 
@@ -1233,18 +1237,20 @@
         .modal-card { border-radius: 8px; box-shadow: 0 0 22px rgba(168,85,247,.5); }
 
         /* Títulos con la letra pixel */
-        .card h2, .card h3, .tab-lista, .paso-titulo, .gifts-dropdown summary {
+        .card h2, .card h3, .tab-lista, .admin-tab, .paso-titulo, .gifts-dropdown summary {
             font-family: 'Press Start 2P', monospace; font-weight: 400; letter-spacing: .5px;
         }
         .card h2, .card h3 { font-size: .8rem; color: #fde68a; text-shadow: 0 0 8px rgba(253,230,138,.6); line-height: 1.6; }
         .tab-lista { font-size: .62rem; border-radius: 4px; }
         .gifts-dropdown summary { font-size: .7rem; }
-        .tab-lista.activa { background: var(--neon-rosa); color: #fff; border-color: var(--neon-rosa); box-shadow: 0 0 12px var(--neon-rosa); }
+        .tab-lista.activa, .admin-tab.activa { background: var(--neon-rosa); color: #fff; border-color: var(--neon-rosa); box-shadow: 0 0 12px var(--neon-rosa); }
+        .admin-tab { font-size: .6rem; }
         @media (max-width: 1023px) { .tab-lista { font-family: inherit; font-weight: bold; font-size: .78rem; letter-spacing: 0; } }
+        @media (max-width: 900px) { .admin-tab { font-size: .48rem; padding: 10px; } }
 
         /* Pasos y bloques del panel de admin */
         .paso-titulo { font-size: .62rem; color: #fde68a; line-height: 1.6; }
-        .paso, .bloque-ajustes { border: 1px solid rgba(34,211,238,.45) !important; border-radius: 6px; background: rgba(2,6,23,.6) !important; }
+        .paso, .bloque-ajustes, .grupo-desplegable { border: 1px solid rgba(34,211,238,.45) !important; border-radius: 6px; background: rgba(2,6,23,.6) !important; }
         .paso-num { background: var(--neon-rosa); box-shadow: 0 0 8px var(--neon-rosa); border-radius: 3px; font-family: 'Press Start 2P', monospace; font-size: .55rem; }
 
         /* Listas: filo de color, con oro, plata y bronce para el podio */
@@ -1257,7 +1263,7 @@
         /* Botones con relieve de pulsador */
         button { border-radius: 6px; box-shadow: 0 4px 0 rgba(0,0,0,.55), 0 0 10px rgba(168,85,247,.3); }
         button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.55); }
-        .barra-accesos button, .tab-lista, .resultado-usuario, .mic-btn, .retro-time-picker button, .retro-date-panel button { box-shadow: none; }
+        .barra-accesos button, .tab-lista, .admin-tab, .resultado-usuario, .mic-btn, .retro-time-picker button, .retro-date-panel button { box-shadow: none; }
         .top-prob-btn { background: linear-gradient(#c026d3, #7e22ce); border: 2px solid #f0abfc; border-radius: 6px; }
         .btn-toggle-view { background: rgba(34,211,238,.12); border: 1px solid var(--neon-cian); color: #a5f3fc; }
 
@@ -1447,8 +1453,8 @@
     </div>
 
     <!-- ===== PANEL DE ADMINISTRACIÓN (CON AJUSTES AVANZADOS OCULTOS) ===== -->
-    <div id="adminPanel" class="card admin-panel hidden" role="dialog" aria-modal="true" aria-labelledby="adminTitulo">
-        <!-- Cabecera fija de la ventana: título, sesión y cerrar -->
+    <div id="adminPanel" class="card admin-panel hidden" role="dialog" aria-modal="true" aria-labelledby="adminTitulo" data-atab="programar">
+        <!-- Cabecera fija de la ventana: título, sesión, cerrar y pestañas -->
         <div class="admin-cabeza">
             <div class="admin-cabeza-fila">
                 <h2 id="adminTitulo">🛠️ Panel de Control</h2>
@@ -1457,6 +1463,11 @@
             <button type="button" onclick="cerrarSesionAdmin()" style="width:auto; padding:6px 10px; font-size:0.8rem; background:#334155;">🚪 Cerrar sesión</button>
         </div>
                 <button type="button" class="admin-cerrar" onclick="minimizarPanelAdmin()" title="Cerrar el panel (sigues como admin)">✕ Cerrar panel</button>
+            </div>
+            <div class="admin-tabs" role="tablist" aria-label="Secciones del panel">
+                <button type="button" role="tab" class="admin-tab activa" data-atab="programar" aria-selected="true" onclick="seleccionarPestanaAdmin('programar')">🎰 Programar sorteo</button>
+                <button type="button" role="tab" class="admin-tab" data-atab="copias" aria-selected="false" onclick="seleccionarPestanaAdmin('copias')">💾 Copias de seguridad</button>
+                <button type="button" role="tab" class="admin-tab" data-atab="ajustes" aria-selected="false" onclick="seleccionarPestanaAdmin('ajustes')">⚙️ Ajustes avanzados</button>
             </div>
         </div>
 
@@ -1467,12 +1478,10 @@
             <div style="margin-top:6px; color:var(--muted); font-size:0.8rem;">Revisa la lista de participantes y la Lista Negra y vuelve a programarlo (los juegos ya sumados al Hall of Fame se ajustan solos), o bórralo con "Borrar último sorteo".</div>
         </div>
 
-        <!-- SECCIÓN PRINCIPAL: PROGRAMAR EL SORTEO, EN 4 PASOS -->
-        <!-- PROGRAMAR EL SORTEO: lo principal, siempre abierto. El resto, en
-             desplegables cerrados con un resumen de lo que hay dentro -->
+        <!-- SECCIÓN PRINCIPAL: PRIMERO PROGRAMAR EL SORTEO; DESPUÉS TIPO, PARTICIPANTES Y MES -->
         <div class="admin-section admin-programar">
-            <div class="paso paso-principal">
-                <div class="paso-titulo">🎰 Programar sorteo</div>
+            <div class="paso">
+                <div class="paso-titulo"><span class="paso-num">1</span> 🎰 Programar sorteo</div>
                 <p class="paso-ayuda">Elige el día y la hora. Con "Quitar hora" el sorteo es inmediato.</p>
             <div class="datetime-group" style="margin-top: 6px;">
                 <input type="hidden" id="drawDateInput" value="">
@@ -1522,13 +1531,12 @@
                     </div>
                 </div>
             </div>
-                <div id="resumenProgramar" class="resumen-programar" aria-live="polite"></div>
                 <button class="admin-btn" onclick="programarOEjecutarSorteo()">🎲 GUARDAR Y PROGRAMAR SORTEO</button>
                 <button type="button" id="borrarPruebaBtn" class="hidden btn-secundario" onclick="borrarTiradaPrueba()" style="margin-top:8px;">🧹 BORRAR TIRADA DE PRUEBA</button>
             </div>
 
             <details class="paso admin-desplegable" id="bloqueTipo">
-                <summary><span class="paso-titulo">🎯 Tipo de sorteo</span><span class="resumen-paso" id="resumenTipo"></span></summary>
+                <summary><span class="paso-titulo"><span class="paso-num">2</span> 🎯 Tipo de sorteo</span><span class="resumen-paso" id="resumenTipo"></span></summary>
                 <div class="opciones-sorteo">
                     <label class="opcion opcion-especial">
                         <input type="checkbox" id="specialDrawCheckbox">
@@ -1546,7 +1554,7 @@
             </details>
 
             <details class="paso admin-desplegable" id="bloqueLista">
-                <summary><span class="paso-titulo">👥 Lista de participantes</span><span class="resumen-paso" id="resumenLista"></span></summary>
+                <summary><span class="paso-titulo"><span class="paso-num">3</span> 👥 Participantes</span><span class="resumen-paso" id="resumenLista"></span></summary>
                 <button class="telegram-btn" onclick="importarDesdeTelegram()">📲 CARGAR ÚLTIMA LISTA DE TELEGRAM</button>
                 <label class="campo-etiqueta" for="listInput">Lista de participantes</label>
                 <textarea id="listInput" placeholder="1-@M_1_c_h_3_l&#10;2-@cerebrosolido" oninput="calcularYMostrarProbabilidades()"></textarea>
@@ -1555,7 +1563,7 @@
             </details>
 
             <details class="paso admin-desplegable" id="bloqueMes">
-                <summary><span class="paso-titulo">📅 Mes del sorteo</span><span class="resumen-paso" id="resumenMes"></span></summary>
+                <summary><span class="paso-titulo"><span class="paso-num">4</span> 📅 Mes del sorteo</span><span class="resumen-paso" id="resumenMes"></span></summary>
                 <div class="fila-mes">
                     <select id="monthSelect" aria-label="Mes del sorteo">
                 <option value="">-- Selecciona el mes --</option>
@@ -1577,23 +1585,21 @@
             </details>
         </div>
 
-        <!-- Copias de seguridad y ajustes avanzados, también plegados -->
+        <!-- Copias de seguridad y ajustes avanzados (cada uno en su pestaña) -->
         <div class="admin-ajustes">
 
         <!-- ===== COPIAS DE SEGURIDAD ===== -->
-        <details class="paso admin-desplegable" id="bloqueCopias">
-        <summary><span class="paso-titulo">💾 Copias de seguridad</span><span class="resumen-paso">crear, restaurar, descargar</span></summary>
         <div class="backup-settings-wrapper" id="backupSettingsWrapper">
-            <div class="admin-section bloque-ajustes">
-                <div class="bloque-titulo">📀 Crear una copia</div>
+            <details class="admin-section bloque-ajustes admin-desplegable">
+                <summary><span class="bloque-titulo">📀 Crear una copia</span></summary>
                 <p class="paso-ayuda">Guarda un punto de restauración antes de hacer cambios importantes.</p>
                 <div class="botones-2">
                     <button class="btn-azul" onclick="crearBackupManual()">📀 En Firebase</button>
                     <button class="btn-verde" onclick="crearBackupGitHubManual()">🖴 En GitHub</button>
                 </div>
-            </div>
-            <div class="admin-section bloque-ajustes">
-                <div class="bloque-titulo">🔄 Restaurar o borrar una copia</div>
+            </details>
+            <details class="admin-section bloque-ajustes admin-desplegable">
+                <summary><span class="bloque-titulo">🔄 Restaurar o borrar una copia</span></summary>
                 <select id="backupSelect" aria-label="Copia de seguridad">
                     <option value="">-- Cargando copias disponibles... --</option>
                 </select>
@@ -1601,30 +1607,27 @@
                     <button class="btn-amarillo" onclick="restaurarBackupSeleccionado()">🔄 Restaurar</button>
                     <button class="btn-rojo" onclick="borrarBackupSeleccionado()">🗑️ Borrar</button>
                 </div>
-            </div>
-            <div class="admin-section bloque-ajustes">
-                <div class="bloque-titulo">💻 Archivo en tu PC</div>
+            </details>
+            <details class="admin-section bloque-ajustes admin-desplegable">
+                <summary><span class="bloque-titulo">💻 Archivo en tu PC</span></summary>
                 <div class="botones-2">
                     <button class="btn-secundario" onclick="descargarBackupJSON()">📥 Descargar JSON</button>
                     <button class="btn-secundario" onclick="document.getElementById('jsonFileInput').click()">📤 Cargar JSON</button>
                 </div>
                 <input type="file" id="jsonFileInput" accept=".json" class="hidden" onchange="restaurarDesdeJSON(event)">
-            </div>
-            <div class="admin-section bloque-ajustes">
-                <div class="bloque-titulo">📊 Estadísticas antiguas</div>
+            </details>
+            <details class="admin-section bloque-ajustes admin-desplegable">
+                <summary><span class="bloque-titulo">📊 Estadísticas antiguas</span></summary>
                 <p class="paso-ayuda">Añade a la ficha de cada usuario los sorteos de agosto, septiembre y octubre de 2026, sacados de las copias de GitHub. Solo hace falta una vez.</p>
                 <button class="btn-secundario" style="width:100%;" onclick="completarEstadisticasAntiguas()">📊 Completar estadísticas antiguas</button>
-            </div>
+            </details>
         </div>
 
-        </details>
-
         <!-- ===== AJUSTES AVANZADOS ===== -->
-        <details class="paso admin-desplegable" id="bloqueAjustes">
-        <summary><span class="paso-titulo">⚙️ Ajustes avanzados</span><span class="resumen-paso">historial, regalos, Hall of Fame</span></summary>
         <div class="advanced-settings-wrapper" id="advancedSettingsWrapper">
 
-            <div class="grupo-titulo">📜 Historial de ganadores</div>
+            <details class="grupo-desplegable admin-desplegable">
+                <summary><span class="grupo-titulo">📜 Historial de ganadores</span></summary>
             <div class="admin-section bloque-ajustes">
                 <div class="bloque-titulo">➕ Añadir ganadores anteriores</div>
                 <p class="paso-ayuda">Escribe los usuarios y, si quieres, el mes y año en que ganaron.</p>
@@ -1689,8 +1692,10 @@
                 </div>
                 <button class="btn-amarillo" onclick="guardarMesGanadorHistorico()">💾 Guardar mes del ganador</button>
             </div>
+            </details>
 
-            <div class="grupo-titulo">🎁 Regalos</div>
+            <details class="grupo-desplegable admin-desplegable">
+                <summary><span class="grupo-titulo">🎁 Regalos</span></summary>
             <div class="admin-section bloque-ajustes">
                 <p class="paso-ayuda" style="margin-top:0;">Usuarios que han recibido una camiseta por cesión. Si vuelven a ganar, siguen contando como ganadores, pero sale el aviso de Campeón.</p>
                 <div class="fila-mes">
@@ -1699,15 +1704,19 @@
                 </div>
                 <ul id="adminGiftsList" class="custom-list" style="margin-top: 10px;"></ul>
             </div>
+            </details>
 
-            <div class="grupo-titulo">👾 Hall of Fame</div>
+            <details class="grupo-desplegable admin-desplegable">
+                <summary><span class="grupo-titulo">👾 Hall of Fame</span></summary>
             <div class="admin-section bloque-ajustes">
                 <p class="paso-ayuda" style="margin-top:0;">Los juegos se suman solos al programar o hacer el sorteo. Aquí puedes corregirlo a mano con el formato <b>@usuario = cantidad</b>.</p>
                 <textarea id="hofManualInput" placeholder="@M_1_c_h_3_l = 15&#10;@cerebrosolido = 8" style="height: 80px;" onfocus="isHoFEditing = true;" onblur="isHoFEditing = false;"></textarea>
                 <button class="btn-primario" onclick="guardarHoFManual()">💾 Sobrescribir Hall of Fame</button>
             </div>
+            </details>
 
-            <div class="grupo-titulo peligro">⚠️ Zona peligrosa</div>
+            <details class="grupo-desplegable admin-desplegable">
+                <summary><span class="grupo-titulo peligro">⚠️ Zona peligrosa</span></summary>
             <div class="admin-section bloque-ajustes zona-peligro">
                 <p class="paso-ayuda" style="margin-top:0;">Estas acciones borran datos. Antes de "Borrar todo" se guarda una copia en GitHub.</p>
                 <div class="botones-2">
@@ -1715,8 +1724,8 @@
                     <button class="clear-btn" onclick="borrarTodo()">🧹 Borrar todo</button>
                 </div>
             </div>
+            </details>
         </div>
-        </details>
         </div>
     </div>
 
@@ -5063,8 +5072,19 @@
         if (irBtn) irBtn.classList.remove('hidden');
     }
 
-    // Resúmenes del panel: qué se va a sortear (bajo "Programar sorteo") y lo
-    // que hay dentro de cada desplegable cerrado
+    function seleccionarPestanaAdmin(nombre) {
+        const panel = document.getElementById('adminPanel');
+        if (!panel) return;
+        panel.dataset.atab = nombre;
+        panel.querySelectorAll('.admin-tab').forEach(function(btn) {
+            const activa = btn.dataset.atab === nombre;
+            btn.classList.toggle('activa', activa);
+            btn.setAttribute('aria-selected', activa ? 'true' : 'false');
+        });
+        panel.scrollTop = 0;
+    }
+
+    // Resúmenes del panel: lo que hay dentro de cada desplegable cerrado
     function actualizarResumenAdmin() {
         const lista = document.getElementById('listInput'), especial = document.getElementById('specialDrawCheckbox');
         const prueba = document.getElementById('pruebaCheckbox'), mes = document.getElementById('monthSelect');
@@ -5081,12 +5101,6 @@
         pon('resumenTipo', tipo.texto, tipo.clase);
         pon('resumenLista', textoParticipantes + ' · ' + textoBoletos);
         pon('resumenMes', textoMes);
-        const r = document.getElementById('resumenProgramar');
-        if (r) {
-            const b = t => { const e = document.createElement('b'); e.textContent = t; return e; };
-            const t = document.createElement('span'); t.className = tipo.clase; t.textContent = tipo.texto;
-            r.replaceChildren('Se sorteará entre ', b(textoParticipantes), ' (' + textoBoletos + ') · ', t, ' · Mes: ', b(textoMes));
-        }
     }
     (function () {
         const panel = document.getElementById('adminPanel');
