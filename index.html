@@ -1409,6 +1409,11 @@
                 </div>
                 <input type="file" id="jsonFileInput" accept=".json" class="hidden" onchange="restaurarDesdeJSON(event)">
             </div>
+            <div class="admin-section bloque-ajustes">
+                <div class="bloque-titulo">📊 Estadísticas antiguas</div>
+                <p class="paso-ayuda">Añade a la ficha de cada usuario los sorteos de agosto, septiembre y octubre de 2026, sacados de las copias de GitHub. Solo hace falta una vez.</p>
+                <button class="btn-secundario" style="width:100%;" onclick="completarEstadisticasAntiguas()">📊 Completar estadísticas antiguas</button>
+            </div>
         </div>
 
         <!-- ===== BOTÓN PARA MOSTRAR/OCULTAR AJUSTES AVANZADOS ===== -->
@@ -1914,23 +1919,49 @@
     // ============================================================
     //  FUNCIONES DE FIREBASE (Participantes y HoF)
     // ============================================================
-    // La lista de Telegram es la más reciente. Si la primera lectura de Firebase
-    // llega después que ella, no la pisa (Firebase puede tener una lista vieja
-    // si el admin no ha entrado desde el último mensaje); los cambios
-    // posteriores de Firebase sí se muestran.
+    // Qué lista de participantes se muestra:
+    // - Normalmente, la de Telegram, que es la más reciente. Si la primera
+    //   lectura de Firebase llega después que ella, no la pisa (Firebase puede
+    //   tener una lista vieja); los cambios posteriores de Firebase sí se muestran.
+    // - Si un admin ha corregido la lista a mano, la corrección guarda en
+    //   "sorteo_participantes_correccion" la lista de Telegram en la que se basó.
+    //   Mientras Telegram siga teniendo esa misma lista, manda la corrección
+    //   (para todos, y el admin no la pisa al entrar). Cuando en Telegram sale
+    //   una lista distinta (boletos nuevos), vuelve a mandar Telegram.
     let listaFirebaseLeida = false;
     let listaDesdeTelegram = false;
+    let ultimaListaTelegram = null;     // última lista leída de Telegram
+    let textoListaFirebase = null;      // lista guardada en Firebase
+    let correccionManual;               // undefined: sin leer · null: no hay · { base, at }
+    let listaModificadaAMano = false;
+
+    function correccionVigente() {
+        return !!(correccionManual && ultimaListaTelegram !== null && correccionManual.base === ultimaListaTelegram);
+    }
+
+    function ponerListaEnPantalla(texto) {
+        const textarea = document.getElementById('listInput');
+        if (!textarea || isUserEditingList || texto === null || texto === undefined) return;
+        if (textarea.value !== texto) textarea.value = texto;
+        calcularYMostrarProbabilidades();
+    }
+
     db.ref('sorteo_participantes_raw').on('value', function(snapshot) {
         const primeraLectura = !listaFirebaseLeida;
         listaFirebaseLeida = true;
+        textoListaFirebase = snapshot.val();
         if (isUserEditingList) return;
-        if (primeraLectura && listaDesdeTelegram) return;
-        const val = snapshot.val();
-        const textarea = document.getElementById('listInput');
-        if (val !== null && textarea) {
-            textarea.value = val;
-            calcularYMostrarProbabilidades();
-        }
+        if (primeraLectura && listaDesdeTelegram && !correccionVigente()) return;
+        ponerListaEnPantalla(textoListaFirebase);
+    });
+
+    db.ref('sorteo_participantes_correccion').on('value', function(snapshot) {
+        correccionManual = snapshot.val() || null;
+        if (correccionVigente()) ponerListaEnPantalla(textoListaFirebase);
+    }, function(error) {
+        // Sin permiso de lectura (reglas sin actualizar): como si no hubiera corrección.
+        console.warn('No se pudo leer la corrección de la lista:', error && error.message);
+        correccionManual = null;
     });
 
     db.ref('regalos').on('value', function(snapshot) {
@@ -1977,17 +2008,38 @@
         alert('❌ No se pudo guardar ' + que + '.\n\n' + (error && error.message ? error.message : error) + '\n\nSi has recargado la página, vuelve a iniciar sesión.');
     }
 
+    // Guarda la lista que el admin ha corregido a mano, junto con la lista de
+    // Telegram en la que se basa la corrección.
     function guardarParticipantesFirebase() {
         const val = document.getElementById('listInput').value;
-        db.ref('sorteo_participantes_raw').set(val).catch(error => avisarErrorGuardado('la lista de participantes', error));
+        const correccion = { base: ultimaListaTelegram !== null ? ultimaListaTelegram : '', at: ahoraServidor() };
+        correccionManual = correccion;
+        textoListaFirebase = val;
+        db.ref().update({ sorteo_participantes_raw: val, sorteo_participantes_correccion: correccion })
+            .catch(error => avisarErrorGuardado('la lista de participantes', error));
+    }
+
+    // Guarda la lista de Telegram para todos y anula la corrección anterior.
+    function guardarListaTelegram(texto) {
+        correccionManual = null;
+        textoListaFirebase = texto;
+        db.ref().update({ sorteo_participantes_raw: texto, sorteo_participantes_correccion: null })
+            .catch(error => avisarErrorGuardado('la lista de participantes', error));
     }
 
     const listInputEl = document.getElementById('listInput');
     listInputEl.addEventListener('focus', function() { isUserEditingList = true; });
     // La lista se guarda medio segundo después de dejar de escribir, no con cada tecla.
     let guardarListaTimer = null;
-    listInputEl.addEventListener('blur', function() { isUserEditingList = false; clearTimeout(guardarListaTimer); guardarParticipantesFirebase(); });
+    listInputEl.addEventListener('blur', function() {
+        isUserEditingList = false;
+        clearTimeout(guardarListaTimer);
+        // Solo si se ha cambiado algo: pasar por la lista sin tocarla no es una corrección.
+        if (listaModificadaAMano) guardarParticipantesFirebase();
+        listaModificadaAMano = false;
+    });
     listInputEl.addEventListener('input', function() {
+        listaModificadaAMano = true;
         calcularYMostrarProbabilidades();
         clearTimeout(guardarListaTimer);
         guardarListaTimer = setTimeout(guardarParticipantesFirebase, 500);
@@ -2858,6 +2910,37 @@
         reader.readAsText(file);
     }
 
+    // Las fichas solo tienen estadísticas de los sorteos que guardan sus
+    // participantes (desde noviembre de 2026). Este botón añade las de agosto
+    // a octubre, sacadas de las copias de GitHub (datos/estadisticas-antiguas.json).
+    // Solo completa los sorteos que siguen en el historial con el mismo ganador
+    // y boleto, y que aún no tienen esos datos.
+    async function completarEstadisticasAntiguas() {
+        if (!isAdminLoggedIn) return alert("❌ No tienes permisos de administrador.");
+        try {
+            const respuesta = await fetch('datos/estadisticas-antiguas.json', { cache: 'no-store' });
+            if (!respuesta.ok) throw new Error('No se pudo leer el archivo de datos (' + respuesta.status + ').');
+            const antiguas = await respuesta.json();
+            const historial = (await db.ref('historial_ganadores').once('value')).val() || {};
+            const cambios = {}, nombres = [];
+            Object.keys(antiguas).forEach(function(key) {
+                const dato = antiguas[key], item = historial[key];
+                if (!item || Array.isArray(item.participantes)) return;
+                if (String(item.user || '').toLowerCase() !== String(dato.user).toLowerCase() || item.ticket !== dato.ticket) return;
+                cambios['historial_ganadores/' + key + '/arcade'] = dato.arcade;
+                cambios['historial_ganadores/' + key + '/participantes'] = dato.participantes;
+                nombres.push((item.fecha || dato.fecha) + ' (' + item.user + ', ' + dato.participantes.length + ' participantes)');
+            });
+            if (!nombres.length) return alert('✅ No hay nada que completar: esos sorteos ya tienen sus estadísticas (o ya no están en el historial).');
+            if (!confirm('📊 Se añadirán las estadísticas de estos sorteos:\n\n• ' + nombres.join('\n• ') + '\n\n¿Continuar?')) return;
+            await db.ref().update(cambios);
+            alert('✅ Estadísticas completadas: ' + nombres.length + (nombres.length === 1 ? ' sorteo.' : ' sorteos.'));
+        } catch (error) {
+            console.error('Error completando las estadísticas antiguas:', error);
+            alert('❌ No se pudieron completar las estadísticas.\n\n' + (error && error.message ? error.message : error));
+        }
+    }
+
     const logoImg = document.querySelector('.header-logo');
     if (logoImg) {
         logoImg.onerror = function() {
@@ -2920,12 +3003,20 @@
             if (ultimaListaEncontrada) {
                 if (isUserEditingList) return;   // no pisar lo que el admin está escribiendo
                 listaDesdeTelegram = true;
-                const listInput = document.getElementById('listInput');
-                if(listInput) listInput.value = ultimaListaEncontrada;
-                // Los visitantes solo la ven; guardarla en Firebase es cosa del admin,
-                // para no pisar una lista que se haya editado a mano.
-                if (isAdminLoggedIn) guardarParticipantesFirebase();
-                calcularYMostrarProbabilidades();
+                ultimaListaTelegram = ultimaListaEncontrada;
+                if (esManual) {
+                    // El admin pide expresamente la lista de Telegram: manda sobre cualquier corrección.
+                    ponerListaEnPantalla(ultimaListaEncontrada);
+                    if (isAdminLoggedIn) guardarListaTelegram(ultimaListaEncontrada);
+                } else if (correccionVigente()) {
+                    // Telegram no ha cambiado desde la corrección manual: se mantiene la corrección.
+                    ponerListaEnPantalla(textoListaFirebase);
+                } else {
+                    ponerListaEnPantalla(ultimaListaEncontrada);
+                    // Los visitantes solo la ven; guardarla en Firebase es cosa del admin,
+                    // y solo cuando ya se sabe si hay una corrección que respetar.
+                    if (isAdminLoggedIn && correccionManual !== undefined && textoListaFirebase !== ultimaListaEncontrada) guardarListaTelegram(ultimaListaEncontrada);
+                }
                 const totalCargados = ultimaListaEncontrada.split('\n').filter(l => regexPatronLista.test(l)).length;
                 if (esManual) alert(`¡Éxito! Se ha cargado la última lista con ${totalCargados} participantes.`);
             } else if (esManual) {
@@ -2961,6 +3052,61 @@
         return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
     }
 
+    // Plataformas conocidas: [expresión, nombre con el que se muestra].
+    const SISTEMAS_CONOCIDOS = [
+        ["(?:nintendo )?switch 2", "Nintendo Switch 2"],
+        ["(?:nintendo )?switch", "Nintendo Switch"],
+        ["game ?boy advance|gba", "Game Boy Advance"],
+        ["game ?boy color|gbc", "Game Boy Color"],
+        ["game ?boy", "Game Boy"],
+        ["super nintendo|super nes|super famicom", "Super Nintendo"],
+        ["snes", "SNES"],
+        ["nintendo 64|n64", "Nintendo 64"],
+        ["(?:nintendo )?3ds", "Nintendo 3DS"],
+        ["nintendo ds|ds", "Nintendo DS"],
+        ["nes|famicom", "NES"],
+        ["wii ?u", "Wii U"],
+        ["wii", "Wii"],
+        ["game ?cube|ngc", "GameCube"],
+        ["game ?gear", "Game Gear"],
+        ["master ?system", "Master System"],
+        ["mega ?drive|genesis", "Mega Drive"],
+        ["mega ?cd|sega ?cd", "Mega CD"],
+        ["32x", "32X"],
+        ["(?:sega )?saturn", "Sega Saturn"],
+        ["dreamcast", "Dreamcast"],
+        ["neo ?geo pocket(?: color)?", "Neo Geo Pocket"],
+        ["neo ?geo", "Neo Geo"],
+        ["pc ?engine|turbo ?grafx(?: ?16)?", "PC Engine"],
+        ["playstation ?([1-5])", "PlayStation $1"],
+        ["playstation|psx|ps1|psone", "PlayStation"],
+        ["ps ?([2-5])", "PS$1"],
+        ["ps ?vita|vita", "PS Vita"],
+        ["psp", "PSP"],
+        ["xbox series(?: [xs])?", "Xbox Series"],
+        ["xbox one", "Xbox One"],
+        ["xbox 360", "Xbox 360"],
+        ["xbox", "Xbox"],
+        ["steam ?deck", "Steam Deck"],
+        ["steam", "Steam"],
+        ["pc", "PC"],
+        ["android", "Android"],
+        ["ios", "iOS"],
+        ["mac ?os|mac", "macOS"],
+        ["linux", "Linux"],
+        ["msx ?2?", "MSX"],
+        ["amiga", "Amiga"],
+        ["commodore 64|c64", "Commodore 64"],
+        ["zx spectrum|spectrum", "ZX Spectrum"],
+        ["amstrad(?: cpc)?", "Amstrad CPC"],
+        ["atari ?2600", "Atari 2600"],
+        ["(?:atari )?lynx", "Atari Lynx"],
+        ["mame", "MAME"],
+        ["arcade", "Arcade"]
+    ];
+    // Busca cualquiera de ellas como palabra completa (admite espacios o guiones).
+    const REGEX_SISTEMAS = new RegExp("\\b(?:" + SISTEMAS_CONOCIDOS.map(([r]) => r.replace(/ \?/g, "[\\s-]*").replace(/ /g, "[\\s-]+")).join("|") + ")\\b", "gi");
+
     // Normaliza el nombre de los sistemas/plataformas para que en pantalla
     // salgan solo las plataformas, sin textos como "los sistemas" ni la
     // recomendación que a veces va detrás ("Se recomienda la versión…").
@@ -2979,37 +3125,16 @@
         s = s.split(/\.\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/)[0].split(/\s+se\s+recomienda\b/i)[0];
         s = s.replace(/^[.\s]+|[.\s]+$/g, "").trim();
 
-        // Nombres conocidos: los dejamos con su denominación correcta.
-        const sistemas = [
-            [/\bgame\s*boy\s*advance\b/ig, "Game Boy Advance"],
-            [/\bgame\s*boy\s*color\b/ig, "Game Boy Color"],
-            [/\bgame\s*boy\b/ig, "Game Boy"],
-            [/\bsuper\s*nintendo\b/ig, "Super Nintendo"],
-            [/\bnintendo\s*64\b/ig, "Nintendo 64"],
-            [/\bnintendo\s*ds\b/ig, "Nintendo DS"],
-            [/\bnintendo\s*3ds\b/ig, "Nintendo 3DS"],
-            [/\bnintendo\s*switch\b/ig, "Nintendo Switch"],
-            [/\bnes\b/ig, "NES"],
-            [/\bsnes\b/ig, "SNES"],
-            [/\bgame\s*gear\b/ig, "Game Gear"],
-            [/\bmaster\s*system\b/ig, "Master System"],
-            [/\bmega\s*drive\b/ig, "Mega Drive"],
-            [/\bsega\s*saturn\b/ig, "Sega Saturn"],
-            [/\bdreamcast\b/ig, "Dreamcast"],
-            [/\bplaystation\s*2\b/ig, "PlayStation 2"],
-            [/\bplaystation\s*3\b/ig, "PlayStation 3"],
-            [/\bplaystation\s*4\b/ig, "PlayStation 4"],
-            [/\bplaystation\b/ig, "PlayStation"],
-            [/\bpsp\b/ig, "PSP"],
-            [/\bps\s*vita\b/ig, "PS Vita"],
-            [/\bxbox\s*360\b/ig, "Xbox 360"],
-            [/\bxbox\b/ig, "Xbox"],
-            [/\bpc\b/ig, "PC"],
-            [/\barcade\b/ig, "Arcade"]
-        ];
-
-        sistemas.forEach(([regex, nombre]) => {
-            s = s.replace(regex, nombre);
+        // Nombres conocidos: se escriben siempre igual ("switch" → "Nintendo
+        // Switch", "ps4" → "PS4"…). Se hace en una sola pasada, de más largo a
+        // más corto, para que "Nintendo Switch" no acabe en "Nintendo Nintendo Switch".
+        s = s.replace(REGEX_SISTEMAS, function(texto) {
+            const limpio = texto.toLowerCase().replace(/[\s-]+/g, " ");
+            for (const [regex, nombre] of SISTEMAS_CONOCIDOS) {
+                const m = limpio.match(new RegExp("^(?:" + regex + ")$", "i"));
+                if (m) return nombre.replace("$1", m[1] || "");
+            }
+            return texto;
         });
 
         return s;
@@ -3044,7 +3169,22 @@
         // (recomendaciones, notas…) no se muestra.
         if (m) plataformas = normalizarPlataformas(m[1].split("\n").find(l => l.trim()) || "");
 
-        return {titulo, plataformas};
+        // Duración según HowLongToBeat ("Duración del juego según HOW LONG TO BEAT : 5 Horas.")
+        const md = bloque.match(/duraci[oó]n\s+del\s+juego[^:\n]*:\s*([^\n]+)/i);
+        const duracion = md ? normalizarDuracion(md[1]) : "";
+
+        return {titulo, plataformas, duracion};
+    }
+
+    // "5 Horas." → "5 h"; "20 - 25 horas" → "20 - 25 h"; "45 minutos" → "45 min".
+    function normalizarDuracion(texto) {
+        const s = String(texto || "")
+            .replace(/\s+/g, " ")
+            .replace(/\bhoras?\b|\bhrs?\b/gi, "h")
+            .replace(/\bminutos?\b|\bmins?\b/gi, "min")
+            .replace(/^[.\s]+|[.\s]+$/g, "")
+            .trim();
+        return s.length > 30 ? s.slice(0, 30).trim() + "…" : s;
     }
 
     function extraerArcade(texto) {
@@ -3159,8 +3299,12 @@
             const url = enlaceMobyGames(j.titulo);
             // También se limpian los juegos ya guardados en Firebase con el formato antiguo.
             const plataformas = normalizarPlataformas(j.plataformas);
+            // La duración va junta (con su separador) para que no se parta al final de una línea.
+            const detalles = escJuegos(plataformas) + (j.duracion
+                ? '<span class="juego-duracion" style="white-space:nowrap;" title="Duración según HowLongToBeat">' + (plataformas ? ' · ' : '') + '⏱️ ' + escJuegos(j.duracion) + '</span>'
+                : '');
             div.innerHTML = `<div class="custom-item-text"><strong>🎮 <a href="${url}" target="_blank" rel="noopener noreferrer" title="Buscar ${escJuegos(j.titulo)} en MobyGames" style="color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;">${escJuegos(j.titulo)}</a></strong></div>` +
-                (plataformas ? `<div style="margin-top:4px;color:var(--muted);font-size:.78rem;">${escJuegos(plataformas)}</div>` : "");
+                (detalles ? `<div style="margin-top:4px;color:var(--muted);font-size:.78rem;">${detalles}</div>` : "");
             lm.appendChild(div);
         });
 
@@ -3187,7 +3331,8 @@
                 mes: mes,
                 juegosMes: datos.juegosMes,
                 juegosArcade: datos.juegosArcade,
-                timestamp: Date.now()
+                timestamp: Date.now(),
+                version: VERSION_JUEGOS
             });
             mostrarJuegosMesYArcade(datos,mes);
         } catch (e) {
@@ -3203,12 +3348,15 @@
     let datosJuegosGuardados = null;
     let mesCargado = false;
     let juegosBuscadosMes = "";
+    // Formato de los juegos guardados. 2: incluye la duración de cada juego.
+    // Los guardados con un formato anterior se vuelven a leer de Telegram una vez.
+    const VERSION_JUEGOS = 2;
 
     function actualizarJuegosDelMes() {
         const d = datosJuegosGuardados;
         if (d && (!mesSorteoActivo || !d.mes || d.mes === mesSorteoActivo)) {
             mostrarJuegosMesYArcade({ juegosMes: d.juegosMes || [], juegosArcade: d.juegosArcade || [] }, d.mes || mesSorteoActivo);
-            return;
+            if ((Number(d.version) || 0) >= VERSION_JUEGOS) return;
         }
         if (!mesCargado || !mesSorteoActivo || juegosBuscadosMes === mesSorteoActivo) return;
         const mes = mesSorteoActivo;
@@ -3217,7 +3365,7 @@
             if (mes !== mesSorteoActivo) return;
             mostrarJuegosMesYArcade(datos, mes);
             if (usuarioAdmin) {
-                db.ref("juegos_proximo_sorteo").set({ mes: mes, juegosMes: datos.juegosMes, juegosArcade: datos.juegosArcade, timestamp: Date.now() })
+                db.ref("juegos_proximo_sorteo").set({ mes: mes, juegosMes: datos.juegosMes, juegosArcade: datos.juegosArcade, timestamp: Date.now(), version: VERSION_JUEGOS })
                     .catch(error => console.error("Error guardando los juegos del mes:", error));
             }
         }).catch(function(error) {
@@ -3320,7 +3468,7 @@
     function actualizarHoF(rawLinesSumar, rawLinesRestar) {
         const juegosASumar = contarJuegosHoF(rawLinesSumar);
         const juegosARestar = contarJuegosHoF(rawLinesRestar);
-        if (!Object.keys(juegosASumar).length && !Object.keys(juegosARestar).length) return Promise.resolve();
+        if (!Object.keys(juegosASumar).length && !Object.keys(juegosARestar).length) return Promise.resolve(true);
 
         return db.ref('hall_of_fame_juegos').transaction(function(currentHoF) {
             currentHoF = currentHoF || {};
@@ -3341,11 +3489,16 @@
             });
 
             return Object.keys(currentHoF).length ? currentHoF : null;
+        }).then(function() {
+            return true;
         }).catch(function(error) {
+            // Quien llama avisa con un solo mensaje que diga qué se hizo y qué no.
             console.error('Error actualizando el Hall of Fame:', error);
-            alert('⚠️ No se pudo actualizar el Hall of Fame.');
+            return false;
         });
     }
+
+    const AVISO_HOF_FALLIDO = '\n\n⚠️ Pero NO se pudo actualizar el Hall of Fame: revísalo a mano en el panel (Hall of Fame manual).';
 
     function guardarHoFManual() {
         const inputStr = document.getElementById('hofManualInput').value.trim();
@@ -3359,10 +3512,12 @@
                 if (!line.trim()) return;
                 let partes = line.split('=');
                 let userReal = partes.length === 2 ? partes[0].trim() : '';
-                let count = partes.length === 2 ? parseInt(partes[1].trim(), 10) : NaN;
+                let cantidad = partes.length === 2 ? partes[1].trim() : '';
+                let count = /^\d+$/.test(cantidad) ? parseInt(cantidad, 10) : NaN;
 
-                // Solo nombres válidos de Telegram: Firebase no admite claves con ". # $ [ ] /"
-                if (/^@\w+$/.test(userReal) && !isNaN(count)) {
+                // Solo nombres válidos de Telegram (Firebase no admite claves con
+                // ". # $ [ ] /") y un número de juegos de 1 en adelante.
+                if (/^@\w+$/.test(userReal) && count >= 1) {
                     newHoF[userReal.toLowerCase()] = { user: userReal, total: count };
                 } else {
                     lineasIgnoradas.push(line.trim());
@@ -3370,7 +3525,7 @@
             });
         }
 
-        if (lineasIgnoradas.length && !confirm("⚠️ Estas líneas no tienen el formato @usuario = cantidad y se ignorarán:\n\n" + lineasIgnoradas.join('\n') + "\n\n¿Continuar de todos modos?")) return;
+        if (lineasIgnoradas.length && !confirm("⚠️ Estas líneas no tienen el formato @usuario = cantidad (1 o más juegos) y se ignorarán:\n\n" + lineasIgnoradas.join('\n') + "\n\n¿Continuar de todos modos?")) return;
         
         db.ref('hall_of_fame_juegos').set(newHoF).then(() => {
             alert("Hall of Fame actualizado manualmente.");
@@ -4889,12 +5044,12 @@
             // ganador, el historial no se toca.
             if (estado === 'programado' || estado === 'error') {
                 if (!confirm('⚠️ ¿Deseas BORRAR el sorteo programado?\n\n' + avisoHoF + '\n\nEl historial de ganadores no se modifica.')) return;
-                return Promise.all([
-                    actualizarHoF('', lineasUsadas),
-                    db.ref().update({ sorteo_actual: null, sorteo_privado: null })
-                ]).then(function() {
-                    alert('Programación borrada y Hall of Fame revertido con éxito.');
-                });
+                // Primero se borra el sorteo; el Hall of Fame solo si eso ha ido bien.
+                return db.ref().update({ sorteo_actual: null, sorteo_privado: null })
+                    .then(() => actualizarHoF('', lineasUsadas))
+                    .then(function(hofOk) {
+                        alert(hofOk ? 'Programación borrada y Hall of Fame revertido con éxito.' : '✅ Programación borrada.' + AVISO_HOF_FALLIDO);
+                    });
             }
 
             if (dataSorteo && dataSorteo.ganador) {
@@ -4923,14 +5078,13 @@
                         : 'No se ha encontrado a ' + ganador.user + ' en el historial, así que el historial no se modificará.';
                     if (!confirm('⚠️ ¿Deseas BORRAR el último sorteo?\n\n' + avisoHistorial + '\n' + avisoHoF)) return;
 
-                    const operaciones = [
-                        actualizarHoF('', lineasUsadas),
-                        db.ref().update({ sorteo_actual: null, sorteo_privado: null })
-                    ];
+                    const operaciones = [db.ref().update({ sorteo_actual: null, sorteo_privado: null })];
                     if (keyBorrar) operaciones.push(db.ref('historial_ganadores/' + keyBorrar).remove());
-                    return Promise.all(operaciones).then(function() {
-                        alert('Último sorteo borrado con éxito.');
-                    });
+                    return Promise.all(operaciones)
+                        .then(() => actualizarHoF('', lineasUsadas))
+                        .then(function(hofOk) {
+                            alert(hofOk ? 'Último sorteo borrado con éxito.' : '✅ Último sorteo borrado.' + AVISO_HOF_FALLIDO);
+                        });
                 });
             }
 
@@ -4954,6 +5108,7 @@
                 hall_of_fame_juegos: null,
                 regalos: null,
                 sorteo_participantes_raw: null,
+                sorteo_participantes_correccion: null,
                 sorteo_privado: null,
                 sorteo_prueba: null
             });
@@ -4976,6 +5131,24 @@
         if(timeText) timeText.textContent = HORA_SORTEO_POR_DEFECTO;
 
         alert("🧹 Todo ha sido borrado y reiniciado de fábrica.");
+    }
+
+    // Resumen de lo que se va a sortear: participantes, boletos, quién de la
+    // lista está en la Lista Negra y si es un Sorteo Especial.
+    function resumenAntesDeSortear(rawLines, rawBlacklist, sorteoEspecial) {
+        const { boletosPorUsuario, totalBoletosValidos } = contarBoletos(rawLines);
+        const usuarios = Object.keys(boletosPorUsuario);
+        // Igual que en la tirada: la Lista Negra se compara sin distinguir mayúsculas.
+        const negra = String(rawBlacklist || '').split('\n').map(u => u.trim().toLowerCase()).filter(Boolean);
+        const enNegra = usuarios.filter(u => negra.includes(u.toLowerCase()));
+        return [
+            '📋 RESUMEN',
+            '👥 ' + usuarios.length + (usuarios.length === 1 ? ' participante' : ' participantes') + ' · 🎟️ ' + totalBoletosValidos + (totalBoletosValidos === 1 ? ' boleto' : ' boletos'),
+            enNegra.length
+                ? '⛔ En la Lista Negra (no pueden ganar): ' + enNegra.join(', ')
+                : '⛔ Nadie de la lista está en la Lista Negra',
+            sorteoEspecial ? '🎁 Sorteo ESPECIAL' : '🏆 Sorteo normal'
+        ].join('\n');
     }
 
     function obtenerMesPremioCompleto(mesNombre, fechaReferencia) {
@@ -5020,6 +5193,9 @@
         const avisoEspecial = sorteoEspecial
             ? "🎁 ATENCIÓN: será un SORTEO ESPECIAL (premio: " + premioEspecial + ").\nSi debe ser un sorteo normal, cancela y desmarca la casilla «🎁 Sorteo Especial»."
             : "";
+        // Resumen para revisar antes de sortear o programar (no en las pruebas).
+        const resumen = esPrueba ? "" : resumenAntesDeSortear(rawLines, rawBlacklist, sorteoEspecial);
+        const avisos = [resumen, avisoEspecial].filter(Boolean).join("\n\n");
 
         // Primero leemos el sorteo actual: si ya había uno programado, sus juegos
         // ya se sumaron al Hall of Fame y hay que restarlos para no duplicarlos.
@@ -5040,7 +5216,7 @@
                     : "";
                 if (!confirm(esPrueba
                     ? "🧪 No has elegido hora: la TIRADA DE PRUEBA se hará de inmediato (solo la veis los admins). ¿Continuar?"
-                    : "No has elegido hora: el sorteo se realizará de inmediato, ¿Continuar?" + avisoSustituir + (avisoEspecial ? "\n\n" + avisoEspecial : ""))) return;
+                    : "No has elegido hora: el sorteo se realizará de inmediato, ¿Continuar?" + avisoSustituir + (avisos ? "\n\n" + avisos : ""))) return;
                 detenerTragaperras();
                 mostrarRecreativa(true);
                 const slotStatus = document.getElementById('slotStatus');
@@ -5054,7 +5230,7 @@
                 if (esPrueba) return tirada.then(() => alert("🧪 Tirada de prueba realizada. No se ha guardado nada."));
                 return tirada
                     .then(() => actualizarHoF(rawLines, lineasProgramacionAnterior))
-                    .then(() => alert("¡Sorteo finalizado y Hall of Fame actualizado!"));
+                    .then(hofOk => alert(hofOk ? "¡Sorteo finalizado y Hall of Fame actualizado!" : "✅ Sorteo finalizado." + AVISO_HOF_FALLIDO));
             }
 
             const timeParts = timeVal.split(':');
@@ -5092,8 +5268,8 @@
                 }).then(() => alert("🧪 Tirada de prueba programada para el " + textoFecha + ". Solo la veréis los admins."));
             }
             if (actual && actual.status === 'programado') {
-                if (!confirm('Ya hay un sorteo programado. ¿Sustituirlo por uno nuevo el ' + textoFecha + '?' + (avisoEspecial ? '\n\n' + avisoEspecial : ''))) return;
-            } else if (avisoEspecial && !confirm(avisoEspecial + '\n\n¿Programarlo para el ' + textoFecha + '?')) return;
+                if (!confirm('Ya hay un sorteo programado. ¿Sustituirlo por uno nuevo el ' + textoFecha + '?' + (avisos ? '\n\n' + avisos : ''))) return;
+            } else if (!confirm('¿Programar el sorteo para el ' + textoFecha + '?\n\n' + avisos)) return;
 
             // La lista negra va en "sorteo_privado" (solo admins y Worker), con el
             // targetTime para que el Worker sepa que es la de este sorteo.
@@ -5112,7 +5288,7 @@
                 }
             })
                 .then(() => actualizarHoF(rawLines, lineasProgramacionAnterior))
-                .then(() => alert("¡Sorteo programado con éxito para el " + textoFecha + "!"));
+                .then(hofOk => alert(hofOk ? "¡Sorteo programado con éxito para el " + textoFecha + "!" : "✅ Sorteo programado para el " + textoFecha + "." + AVISO_HOF_FALLIDO));
         }).catch(error => {
             console.error('Error guardando el sorteo:', error);
             alert('❌ No se pudo programar el sorteo.');

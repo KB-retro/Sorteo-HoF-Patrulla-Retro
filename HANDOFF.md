@@ -2,8 +2,8 @@
 
 Documento de traspaso: qué es el proyecto, cómo funciona, cómo se trabaja en él
 y qué decisiones ha tomado el dueño. Pensado para quien continúe el trabajo
-(una persona u otra sesión de Claude). Estado a 1 de noviembre de 2026
-(`main` = PR #24 fusionado; PR #25 en curso).
+(una persona u otra sesión de Claude). Estado a 7 de diciembre de 2026
+(`main` = PR #26 fusionado; PR #27 en curso).
 
 ## 1. Qué es
 
@@ -48,6 +48,7 @@ Telegram ──POST /telegram──> Worker: fotos que mencionan a @M_1_c_h_3_l
 | `firebase/reglas-database.json` | Reglas de Firebase (se pegan a mano en la consola). |
 | `fuentes/` | Fuente pixel art del título (Press Start 2P, licencia OFL). |
 | `manifest.webmanifest`, `icono-*.png` | App instalable (PWA). |
+| `datos/estadisticas-antiguas.json` | Participantes y grupo Arcade de los sorteos de agosto–octubre de 2026 (sacados de las copias) para el botón «Completar estadísticas antiguas». |
 | `tests/` | Pruebas automáticas (ver §6). |
 | `.github/workflows/pruebas.yml` | Ejecuta las pruebas en cada PR y en cada push a `main`. |
 
@@ -60,9 +61,10 @@ Telegram ──POST /telegram──> Worker: fotos que mencionan a @M_1_c_h_3_l
 | `hall_of_fame_juegos` | pública | `{ "@usuario": { user, total } }` (clave en minúsculas). |
 | `regalos` | pública | Usuarios que recibieron camiseta por cesión. |
 | `mes_sorteo` | pública | Mes actual ("Noviembre"). Se muestra en la franja de estado. |
-| `juegos_proximo_sorteo` | pública | Juegos del Mes y Arcades leídos de Telegram. |
+| `juegos_proximo_sorteo` | pública | Juegos del Mes (`titulo`, `plataformas`, `duracion`) y Arcades leídos de Telegram. `version: 2` = con duración; si falta, la web los vuelve a leer de Telegram. |
 | `config_sorteo_especial` | pública | Casilla "Sorteo Especial" y su premio (persisten entre sorteos). |
 | `sorteo_participantes_raw` | pública | Lista de participantes guardada por el admin. |
+| `sorteo_participantes_correccion` | pública | Si el admin corrige la lista a mano: `{ base, at }`, con `base` = la lista de Telegram en que se basa. Mientras Telegram tenga esa lista, todos ven la corrección; con una lista nueva en Telegram (o el botón de importar), vuelve a mandar Telegram. Necesita su regla de lectura. |
 | `sorteo_privado` | solo admins | Lista negra y registro de descartes del sorteo real. |
 | `sorteo_prueba` | solo admins | Tirada de prueba (no toca nada real). |
 | `backups` | solo admins | Copias manuales en Firebase. |
@@ -176,6 +178,8 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
 | #23 | Avisos por privado a @M_1_c_h_3_l cuando le mencionan con fotos, con botón de apuntado. |
 | #24 | La app instalada se puede girar a horizontal (consolas portátiles). |
 | #25 | Lista de participantes al día: la de Telegram no la pisa una lectura vieja de Firebase y se vuelve a leer al volver a la web tras 30 s en segundo plano. |
+| #26 | Juegos del mes: solo las plataformas (sin «los sistemas» ni la recomendación). |
+| #27 | Plataformas bien escritas, duración de HowLongToBeat, corrección manual de la lista que no se pierde, avisos claros si falla el Hall of Fame, HoF manual sin 0 ni negativos, resumen antes de programar y botón de estadísticas antiguas. |
 
 ## 8. Decisiones del dueño (no volver a proponer sin motivo)
 
@@ -183,9 +187,14 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
   ganar). No tocar su lógica aunque acepte nombres sin @ o no se recargue en el panel.
 - **Empates en Ganadores/HoF** (medallas por orden de lista): se deja así.
 - **Spoiler en el caso raro de retomar un sorteo atascado**: se deja así.
-- **La lista de Telegram sustituye a la editada a mano al abrir el panel**,
-  restaurar una copia antigua puede disparar el cambio de mes, y los visitantes
+- Restaurar una copia antigua puede disparar el cambio de mes, y los visitantes
   ven la lista de Telegram y no la del sorteo: el dueño no lo ve necesario.
+  (La corrección manual de la lista ya no se pierde al abrir el panel: PR #27.)
+- **Avisos de error al chat de admins** (`TELEGRAM_ADMIN_CHAT_ID`): se dejan
+  como están, sin configurar; ni quitarlos ni mandarlos a otro chat.
+- **Cabecera compacta en horizontal**: probada y rechazada; se queda como está.
+- **Repositorio de la web público** (lo necesita GitHub Pages gratis); el de
+  copias es privado.
 - **Cuenta de servicio de Firebase** (en vez de `FIREBASE_SECRET`): descartada.
 - **Diseño PC** con bloque principal arriba a todo el ancho: rechazado; se
   mantiene sorteo a la izquierda y listas a la derecha, panel de admin a todo el ancho.
@@ -202,5 +211,7 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
   y en `sorteo_actual`.
 - La casilla "Sorteo Especial" sigue marcada entre sorteos, pero desde el
   PR #22 la confirmación avisa claramente de que será Especial.
-- Opcional: rellenar las estadísticas de la ficha con los sorteos anteriores
-  (agosto, septiembre y octubre de 2026) a partir de las copias de GitHub.
+- Tras fusionar el PR #27: pegar en Firebase las reglas de
+  `firebase/reglas-database.json` (nodo nuevo `sorteo_participantes_correccion`;
+  sin ellas todo funciona como antes) y pulsar una vez en el panel
+  «📊 Completar estadísticas antiguas» (Copias de Seguridad).

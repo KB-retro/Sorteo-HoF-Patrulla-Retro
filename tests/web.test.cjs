@@ -166,6 +166,24 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   await page.waitForTimeout(300);
   const hm = await db('hall_of_fame_juegos');
   check(hm && hm['@uno'] && Object.keys(hm).length === 1, 'HoF manual ignora usuario inválido y guarda el resto');
+  await ev(() => { window.__confirms = []; document.getElementById('hofManualInput').value = '@uno = 3\n@cero = 0\n@neg = -2\n@raro = 4x'; guardarHoFManual(); });
+  await page.waitForTimeout(300);
+  const hm2 = await db('hall_of_fame_juegos');
+  check(hm2 && Object.keys(hm2).join() === '@uno' && (await ev(() => window.__confirms.join('|'))).includes('@neg = -2'), 'HoF manual: no acepta 0, negativos ni números con letras');
+
+  // Si falla el Hall of Fame, un solo aviso que lo dice (sin "con éxito")
+  {
+    const hofAntes = await db('hall_of_fame_juegos'), saAntes = await db('sorteo_actual'), privAntes = await db('sorteo_privado');
+    await ev(() => { window.__alerts = []; window.__failTransactions = true; window.__DB__.set('sorteo_actual', null);
+      document.getElementById('listInput').value = '1-@HofFalla'; document.getElementById('drawDateInput').value = ''; document.getElementById('drawTimeInput').value = '21:00'; programarOEjecutarSorteo(); });
+    await page.waitForTimeout(300);
+    const avisos = await ev(() => window.__alerts.slice());
+    check(avisos.length === 1 && /NO se pudo actualizar el Hall of Fame/.test(avisos[0]) && !/con éxito/.test(avisos[0]), 'aviso: programar con fallo del HoF da un único mensaje claro: ' + JSON.stringify(avisos));
+    await ev(() => { window.__alerts = []; borrarUltimoSorteo(); }); await page.waitForTimeout(300);
+    const avisos2 = await ev(() => window.__alerts.slice());
+    check(avisos2.length === 1 && /Programación borrada\./.test(avisos2[0]) && /NO se pudo/.test(avisos2[0]), 'aviso: borrar con fallo del HoF lo dice: ' + JSON.stringify(avisos2));
+    await ev(g => { window.__failTransactions = false; window.__DB__.set('hall_of_fame_juegos', g.h); window.__DB__.set('sorteo_actual', g.sa); window.__DB__.set('sorteo_privado', g.p); }, { h: hofAntes, sa: saAntes, p: privAntes });
+  }
 
   // Estado error del Worker
   const hofE0 = await db('hall_of_fame_juegos');
@@ -792,7 +810,7 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   {
     const saAntes = await db('sorteo_actual'); const privAntes = await db('sorteo_privado'); const hofAntes = await db('hall_of_fame_juegos');
     const intentar = (o) => ev(async (o) => {
-      window.__confirms = []; const okOrig = window.confirm; window.confirm = m => { window.__confirms.push(m); return false; };
+      window.__confirms = []; const okOrig = window.confirm; window.confirm = m => { window.__confirms.push(m); return !!o.aceptar; };
       document.getElementById('pruebaCheckbox').checked = false;
       document.getElementById('specialDrawCheckbox').checked = o.especial;
       document.getElementById('specialPrizeInput').value = o.especial ? 'Mando retro' : '';
@@ -810,12 +828,16 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     let conf = await intentar({ especial: true, hora: '21:00' });
     check(conf.length === 1 && conf[0].includes('SORTEO ESPECIAL') && conf[0].includes('Mando retro') && conf[0].includes('desmarca'), 'especial: al programar un Sorteo Especial se pide confirmación con el premio ' + JSON.stringify(conf));
     check((await db('sorteo_actual')).status === 'inactivo', 'especial: si se cancela, no se programa nada');
-    conf = await intentar({ especial: false, hora: '21:00' });
-    check(conf.length === 0 && (await db('sorteo_actual')).status === 'programado', 'especial: un sorteo normal se programa sin pregunta extra');
+    conf = await intentar({ especial: false, hora: '21:00', aceptar: true });
+    check(conf.length === 1 && conf[0].includes('RESUMEN') && conf[0].includes('Sorteo normal') && !conf[0].includes('ESPECIAL') && (await db('sorteo_actual')).status === 'programado', 'especial: un sorteo normal solo pide confirmar el resumen, sin aviso de Especial');
     conf = await intentar({ especial: true, hora: '22:00' });
     check(conf.length === 1 && conf[0].includes('Ya hay un sorteo programado') && conf[0].includes('SORTEO ESPECIAL'), 'especial: al sustituir un sorteo también avisa de que será Especial');
     conf = await intentar({ especial: true, hora: '' });
     check(conf.length === 1 && conf[0].includes('de inmediato') && conf[0].includes('SORTEO ESPECIAL'), 'especial: el sorteo inmediato también avisa de que será Especial');
+    // Resumen antes de programar: participantes, boletos y Lista Negra
+    const res = await ev(() => resumenAntesDeSortear('1-@Ana\n2-@Beto\n3-@ana\n4-@Caro', '@beto\n@nadie', false));
+    check(res.includes('3 participantes') && res.includes('4 boletos') && res.includes('Lista Negra (no pueden ganar): @Beto') && res.includes('Sorteo normal'), 'resumen: cuenta participantes, boletos y avisa de quién está en la Lista Negra: ' + res);
+    check((await ev(() => resumenAntesDeSortear('1-@Ana', '', true))).includes('Nadie de la lista está en la Lista Negra'), 'resumen: sin nadie de la Lista Negra lo dice');
     await ev(g => { window.__DB__.set('sorteo_actual', g.sa); window.__DB__.set('sorteo_privado', g.priv); window.__DB__.set('hall_of_fame_juegos', g.hof); }, { sa: saAntes, priv: privAntes, hof: hofAntes });
     await page.waitForTimeout(300);
   }
@@ -890,6 +912,64 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     check(!(await page.$eval('#listInput', e => e.value)).includes('@Otro'), 'lista: Telegram no pisa lo que el admin está escribiendo');
     await ev(a => { isUserEditingList = false; isAdminLoggedIn = a; }, adminAntes); telegramHtml = null;
   }
+  // Estadísticas antiguas (agosto–octubre de 2026) desde las copias
+  {
+    const adminAntes = await ev(() => isAdminLoggedIn);
+    const histAntes = await db('historial_ganadores');
+    const datos = fs.readFileSync(path.join(REPO, 'datos', 'estadisticas-antiguas.json'), 'utf8');
+    await ev(d => { window.__fetchOrig = window.fetch; window.fetch = (u, o) => String(u).includes('estadisticas-antiguas.json') ? Promise.resolve(new Response(d, { status: 200 })) : window.__fetchOrig(u, o);
+      isAdminLoggedIn = true; window.__alerts = []; window.__confirms = []; }, datos);
+    await ev(h => window.__DB__.set('historial_ganadores', h), backup.historial_ganadores); await page.waitForTimeout(100);
+    await ev(() => completarEstadisticasAntiguas()); await page.waitForTimeout(200);
+    const ago = await db('historial_ganadores/-P03a7H1KNYLRu2jCxwD'), sep = await db('historial_ganadores/-P2spo1gWaPYD1EEus0Y');
+    check(ago.participantes.length === 43 && ago.arcade.includes('@Shaggylish') && sep.participantes.length === 50 && ago.user === '@Shaggylish', 'estadísticas antiguas: se completan los sorteos que están en el historial');
+    check((await ev(() => window.__confirms.slice(-1)[0] || '')).includes('Agosto 2026') && (await ev(() => window.__alerts.slice(-1)[0] || '')).includes('2 sorteos'), 'estadísticas antiguas: pide confirmar y dice cuántos ha completado');
+    const ficha = await ev(() => datosDeUsuario('@Shaggylish').estadisticas);
+    check(ficha && ficha.desde === 'Agosto 2026' && ficha.sorteos >= 1, 'estadísticas antiguas: la ficha cuenta desde agosto de 2026');
+    await ev(() => completarEstadisticasAntiguas()); await page.waitForTimeout(200);
+    check((await ev(() => window.__alerts.slice(-1)[0] || '')).includes('No hay nada que completar'), 'estadísticas antiguas: una segunda vez no cambia nada');
+    await ev(() => { window.__DB__.set('historial_ganadores/-P2spo1gWaPYD1EEus0Y/participantes', null); window.__DB__.set('historial_ganadores/-P2spo1gWaPYD1EEus0Y/ticket', '999-@Otro'); });
+    await ev(() => completarEstadisticasAntiguas()); await page.waitForTimeout(200);
+    check(!(await db('historial_ganadores/-P2spo1gWaPYD1EEus0Y/participantes')), 'estadísticas antiguas: no toca un sorteo con otro boleto');
+    await ev(g => { window.fetch = window.__fetchOrig; isAdminLoggedIn = g.a; window.__DB__.set('historial_ganadores', g.h); }, { a: adminAntes, h: histAntes });
+    await page.waitForTimeout(100);
+  }
+  // Corrección manual de la lista: manda mientras Telegram no cambie
+  {
+    const adminAntes = await ev(() => isAdminLoggedIn);
+    const rawAntes = await db('sorteo_participantes_raw');
+    const lista = () => page.$eval('#listInput', e => e.value);
+    const tg = t => '<div class="tgme_widget_message_text">' + t.split('\n').join('<br>') + '</div>';
+    await ev(() => { isAdminLoggedIn = false; isUserEditingList = false; });
+    telegramHtml = tg('1-@Tg1\n2-@Tg2');
+    await ev(() => importarDesdeTelegram(false)); await page.waitForTimeout(200);
+    await ev(() => { window.__DB__.set('sorteo_participantes_correccion', { base: '1-@Tg1\n2-@Tg2', at: 1 }); window.__DB__.set('sorteo_participantes_raw', '1-@Tg1\n2-@Corregido'); });
+    await page.waitForTimeout(150);
+    check(await lista() === '1-@Tg1\n2-@Corregido', 'corrección: los visitantes ven la lista corregida a mano');
+    await ev(() => importarDesdeTelegram(false)); await page.waitForTimeout(200);
+    check(await lista() === '1-@Tg1\n2-@Corregido', 'corrección: si Telegram no ha cambiado, se mantiene la corrección');
+    // El admin entra: no pisa la corrección en Firebase
+    await ev(() => { isAdminLoggedIn = true; }); await ev(() => importarDesdeTelegram(false, true)); await page.waitForTimeout(200);
+    check(await lista() === '1-@Tg1\n2-@Corregido' && await db('sorteo_participantes_raw') === '1-@Tg1\n2-@Corregido' && (await db('sorteo_participantes_correccion')), 'corrección: el admin al entrar no la borra de Firebase');
+    // Sale una lista nueva en Telegram: vuelve a mandar Telegram
+    telegramHtml = tg('1-@Tg1\n2-@Tg2\n3-@Tg3');
+    await ev(() => importarDesdeTelegram(false, true)); await page.waitForTimeout(200);
+    check(await lista() === '1-@Tg1\n2-@Tg2\n3-@Tg3' && await db('sorteo_participantes_raw') === '1-@Tg1\n2-@Tg2\n3-@Tg3' && await db('sorteo_participantes_correccion') === null, 'corrección: con una lista nueva en Telegram manda Telegram y se anula la corrección');
+    // El admin corrige a mano: se guarda la corrección con la lista de Telegram en que se basa
+    await ev(() => { const t = document.getElementById('listInput'); t.dispatchEvent(new Event('focus')); t.value = '1-@Tg1\n3-@Tg3'; t.dispatchEvent(new Event('input')); t.dispatchEvent(new Event('blur')); }); await page.waitForTimeout(200);
+    const corr = await db('sorteo_participantes_correccion');
+    check(await db('sorteo_participantes_raw') === '1-@Tg1\n3-@Tg3' && corr && corr.base === '1-@Tg1\n2-@Tg2\n3-@Tg3', 'corrección: al corregir a mano se guarda en qué lista de Telegram se basa');
+    // Pasar por la lista sin cambiar nada no cuenta como corrección
+    await ev(() => window.__DB__.set('sorteo_participantes_correccion', null));
+    await ev(() => { const t = document.getElementById('listInput'); t.dispatchEvent(new Event('focus')); t.dispatchEvent(new Event('blur')); }); await page.waitForTimeout(200);
+    check(await db('sorteo_participantes_correccion') === null, 'corrección: entrar y salir de la lista sin cambiarla no guarda nada');
+    // El botón de importar de Telegram manda sobre la corrección
+    await ev(() => window.__DB__.set('sorteo_participantes_correccion', { base: '1-@Tg1\n2-@Tg2\n3-@Tg3', at: 2 }));
+    await ev(() => importarDesdeTelegram(true)); await page.waitForTimeout(200);
+    check(await lista() === '1-@Tg1\n2-@Tg2\n3-@Tg3' && await db('sorteo_participantes_correccion') === null, 'corrección: el botón "Importar de Telegram" carga la de Telegram y anula la corrección');
+    await ev(a => { isAdminLoggedIn = a; window.__alerts = []; }, adminAntes); telegramHtml = null;
+    await ev(r => { window.__DB__.set('sorteo_participantes_correccion', null); window.__DB__.set('sorteo_participantes_raw', r); }, rawAntes);
+  }
   // Plataformas de los juegos del mes: sin "los sistemas" ni la recomendación
   {
     const mensaje = (orden, titulo, disponible, nota) => `La ${orden} opción de juego del mes de Diciembre es :\n\n${titulo}\n\nJuego disponible en ${disponible}\n\n${nota}\n\nDuración del juego según HOW LONG TO BEAT : 5 Horas.`;
@@ -905,15 +985,34 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     ]);
     check(casos[0].titulo === 'Not a Hero' && casos[0].plataformas === 'Nintendo Switch, Android y PC Steam', 'plataformas: quita "los sistemas" y la recomendación: ' + casos[0].plataformas);
     check(casos[1].plataformas === 'Super Nintendo, Game Boy Advance, Android, PC', 'plataformas: sin la recomendación de debajo: ' + casos[1].plataformas);
-    check(casos[2].plataformas === 'neo geo', 'plataformas: sigue quitando "el sistema": ' + casos[2].plataformas);
-    check(casos[3].plataformas === 'switch, ps4', 'plataformas: corta "Se recomienda" aunque no haya punto: ' + casos[3].plataformas);
+    check(casos[2].plataformas === 'Neo Geo', 'plataformas: sigue quitando "el sistema": ' + casos[2].plataformas);
+    check(casos[3].plataformas === 'Nintendo Switch, PS4', 'plataformas: corta "Se recomienda" aunque no haya punto: ' + casos[3].plataformas);
+    const bonitos = await ev(() => ['gameboy, gba, n64, 3ds, ds', 'playstation 2, psx, ps5, ps vita', 'neogeo, mega-drive, pc engine', 'Switch 2 y Nintendo Switch 2', 'las consolas: Wii U, wii, gamecube'].map(normalizarPlataformas));
+    check(JSON.stringify(bonitos) === JSON.stringify(['Game Boy, Game Boy Advance, Nintendo 64, Nintendo 3DS, Nintendo DS', 'PlayStation 2, PlayStation, PS5, PS Vita', 'Neo Geo, Mega Drive, PC Engine', 'Nintendo Switch 2 y Nintendo Switch 2', 'Wii U, Wii, GameCube']), 'plataformas: nombres bien escritos y sin duplicar "Nintendo": ' + JSON.stringify(bonitos));
     check(casos[4] === 'Nintendo Switch, Android y PC Steam' && casos[5] === 'Super Nintendo, Game Boy Advance, Android, PC', 'plataformas: también se limpian las ya guardadas en Firebase');
     await ev(() => mostrarJuegosMesYArcade({ juegosMes: [{ titulo: 'Not a Hero', plataformas: 'los sistemas Nintendo Switch, Android y PC Steam. Se Recomienda la version Android' }], juegosArcade: [] }, 'Diciembre'));
     const texto = await page.$eval('#juegosMesLista', e => e.textContent);
     check(texto.includes('Nintendo Switch, Android y PC Steam') && !/sistemas|Recomienda/i.test(texto), 'plataformas: en pantalla solo salen los nombres');
+    // Duración de HowLongToBeat
+    check(casos[0].duracion === '5 h' && casos[1].duracion === '5 h', 'duración: "5 Horas." pasa a "5 h"');
+    check(JSON.stringify(await ev(() => ['20 - 25 Horas', '45 minutos.', '1 hora'].map(normalizarDuracion))) === JSON.stringify(['20 - 25 h', '45 min', '1 h']), 'duración: rangos, minutos y singular');
+    await ev(() => mostrarJuegosMesYArcade({ juegosMes: [{ titulo: 'Not a Hero', plataformas: 'PC', duracion: '5 h' }, { titulo: 'Sin datos', plataformas: '' }], juegosArcade: [] }, 'Diciembre'));
+    const filas = await page.$$eval('#juegosMesLista .custom-item', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+    check(filas[0].includes('PC · ⏱️ 5 h') && !filas[1].includes('⏱️'), 'duración: se muestra junto a las plataformas (y nada si no la hay): ' + JSON.stringify(filas));
+    // Los juegos guardados sin duración (formato antiguo) se vuelven a leer de Telegram una vez
+    const guardado = { mes: await db('mes_sorteo'), jp: await db('juegos_proximo_sorteo') };
+    await ev(() => { window.__orig2 = obtenerJuegosMesYArcade; window.__pedidos2 = 0; juegosBuscadosMes = '';
+      obtenerJuegosMesYArcade = () => { window.__pedidos2++; return Promise.resolve({ juegosMes: [{ titulo: 'Nuevo', plataformas: 'PC', duracion: '3 h' }], juegosArcade: [] }); };
+      window.__DB__.set('mes_sorteo', 'Enero'); window.__DB__.set('juegos_proximo_sorteo', { mes: 'Enero', juegosMes: [{ titulo: 'Viejo', plataformas: 'PC' }], juegosArcade: [], timestamp: 1 }); });
+    await page.waitForTimeout(200);
+    check(await ev(() => window.__pedidos2) === 1 && (await page.textContent('#juegosMesLista')).includes('⏱️ 3 h'), 'duración: los juegos guardados con el formato antiguo se actualizan desde Telegram');
+    await ev(() => { juegosBuscadosMes = ''; window.__DB__.set('juegos_proximo_sorteo', { mes: 'Enero', juegosMes: [{ titulo: 'Actual', plataformas: 'PC', duracion: '2 h' }], juegosArcade: [], timestamp: 2, version: VERSION_JUEGOS }); });
+    await page.waitForTimeout(200);
+    check(await ev(() => window.__pedidos2) === 1, 'duración: con el formato nuevo no se vuelve a pedir a Telegram');
+    await ev(g => { obtenerJuegosMesYArcade = window.__orig2; window.__DB__.set('juegos_proximo_sorteo', g.jp); window.__DB__.set('mes_sorteo', g.mes); }, guardado);
   }
   // Visitor doesn't write Telegram list
-  check(!errors.some(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes/.test(x)), 'sin errores JS inesperados: ' + JSON.stringify(errors.filter(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes/.test(x))));
+  check(!errors.some(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes|Error actualizando el Hall of Fame/.test(x)), 'sin errores JS inesperados: ' + JSON.stringify(errors.filter(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes|Error actualizando el Hall of Fame/.test(x))));
   await browser.close();
   console.log(failures ? `${failures} FALLOS` : 'TODO OK');
   process.exit(failures ? 1 : 0);
