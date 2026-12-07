@@ -982,6 +982,8 @@
             .winner-name { font-size: 1.7rem; }
             .estado-sorteo { font-size: .82rem; padding: 6px 12px; }
             .estado-largo { display: none; }
+            .btn-calendario { margin-left: 6px; padding: 1px 6px; }
+            .estado-sorteo { padding-left: 10px; padding-right: 10px; }
             .slot-marquee { font-size: .95rem; letter-spacing: 1px; white-space: nowrap; }
         }
 
@@ -4126,7 +4128,7 @@
                 const queSorteo = mesSorteoActivo
                     ? '<span class="estado-largo">Sorteo de </span>' + escapeHtmlSimple(mesSorteoActivo) + ': '
                     : '<span class="estado-largo">Próximo sorteo: </span>';
-                html = prefijo + '⏳ ' + queSorteo + '<b>' + escapeHtmlSimple(dia) + ' · ' + escapeHtmlSimple(hora) + '</b> · faltan <b>' + textoFaltan(falta) + '</b>';
+                html = prefijo + '⏳ ' + queSorteo + '<b>' + escapeHtmlSimple(dia) + ' · ' + escapeHtmlSimple(hora) + '</b> · <span class="estado-largo">faltan </span><b>' + textoFaltan(falta) + '</b>';
             } else {
                 clase = 'directo';
                 html = prefijo + '🔴 ¡Sorteo en directo!';
