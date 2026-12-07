@@ -3078,7 +3078,22 @@
         // (recomendaciones, notas…) no se muestra.
         if (m) plataformas = normalizarPlataformas(m[1].split("\n").find(l => l.trim()) || "");
 
-        return {titulo, plataformas};
+        // Duración según HowLongToBeat ("Duración del juego según HOW LONG TO BEAT : 5 Horas.")
+        const md = bloque.match(/duraci[oó]n\s+del\s+juego[^:\n]*:\s*([^\n]+)/i);
+        const duracion = md ? normalizarDuracion(md[1]) : "";
+
+        return {titulo, plataformas, duracion};
+    }
+
+    // "5 Horas." → "5 h"; "20 - 25 horas" → "20 - 25 h"; "45 minutos" → "45 min".
+    function normalizarDuracion(texto) {
+        const s = String(texto || "")
+            .replace(/\s+/g, " ")
+            .replace(/\bhoras?\b|\bhrs?\b/gi, "h")
+            .replace(/\bminutos?\b|\bmins?\b/gi, "min")
+            .replace(/^[.\s]+|[.\s]+$/g, "")
+            .trim();
+        return s.length > 30 ? s.slice(0, 30).trim() + "…" : s;
     }
 
     function extraerArcade(texto) {
@@ -3193,8 +3208,9 @@
             const url = enlaceMobyGames(j.titulo);
             // También se limpian los juegos ya guardados en Firebase con el formato antiguo.
             const plataformas = normalizarPlataformas(j.plataformas);
+            const detalles = [escJuegos(plataformas), j.duracion ? '<span class="juego-duracion" title="Duración según HowLongToBeat">⏱️ ' + escJuegos(j.duracion) + '</span>' : ''].filter(Boolean).join(' · ');
             div.innerHTML = `<div class="custom-item-text"><strong>🎮 <a href="${url}" target="_blank" rel="noopener noreferrer" title="Buscar ${escJuegos(j.titulo)} en MobyGames" style="color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;">${escJuegos(j.titulo)}</a></strong></div>` +
-                (plataformas ? `<div style="margin-top:4px;color:var(--muted);font-size:.78rem;">${escJuegos(plataformas)}</div>` : "");
+                (detalles ? `<div style="margin-top:4px;color:var(--muted);font-size:.78rem;">${detalles}</div>` : "");
             lm.appendChild(div);
         });
 
@@ -3221,7 +3237,8 @@
                 mes: mes,
                 juegosMes: datos.juegosMes,
                 juegosArcade: datos.juegosArcade,
-                timestamp: Date.now()
+                timestamp: Date.now(),
+                version: VERSION_JUEGOS
             });
             mostrarJuegosMesYArcade(datos,mes);
         } catch (e) {
@@ -3237,12 +3254,15 @@
     let datosJuegosGuardados = null;
     let mesCargado = false;
     let juegosBuscadosMes = "";
+    // Formato de los juegos guardados. 2: incluye la duración de cada juego.
+    // Los guardados con un formato anterior se vuelven a leer de Telegram una vez.
+    const VERSION_JUEGOS = 2;
 
     function actualizarJuegosDelMes() {
         const d = datosJuegosGuardados;
         if (d && (!mesSorteoActivo || !d.mes || d.mes === mesSorteoActivo)) {
             mostrarJuegosMesYArcade({ juegosMes: d.juegosMes || [], juegosArcade: d.juegosArcade || [] }, d.mes || mesSorteoActivo);
-            return;
+            if ((Number(d.version) || 0) >= VERSION_JUEGOS) return;
         }
         if (!mesCargado || !mesSorteoActivo || juegosBuscadosMes === mesSorteoActivo) return;
         const mes = mesSorteoActivo;
@@ -3251,7 +3271,7 @@
             if (mes !== mesSorteoActivo) return;
             mostrarJuegosMesYArcade(datos, mes);
             if (usuarioAdmin) {
-                db.ref("juegos_proximo_sorteo").set({ mes: mes, juegosMes: datos.juegosMes, juegosArcade: datos.juegosArcade, timestamp: Date.now() })
+                db.ref("juegos_proximo_sorteo").set({ mes: mes, juegosMes: datos.juegosMes, juegosArcade: datos.juegosArcade, timestamp: Date.now(), version: VERSION_JUEGOS })
                     .catch(error => console.error("Error guardando los juegos del mes:", error));
             }
         }).catch(function(error) {
@@ -3354,7 +3374,7 @@
     function actualizarHoF(rawLinesSumar, rawLinesRestar) {
         const juegosASumar = contarJuegosHoF(rawLinesSumar);
         const juegosARestar = contarJuegosHoF(rawLinesRestar);
-        if (!Object.keys(juegosASumar).length && !Object.keys(juegosARestar).length) return Promise.resolve();
+        if (!Object.keys(juegosASumar).length && !Object.keys(juegosARestar).length) return Promise.resolve(true);
 
         return db.ref('hall_of_fame_juegos').transaction(function(currentHoF) {
             currentHoF = currentHoF || {};
@@ -3375,11 +3395,16 @@
             });
 
             return Object.keys(currentHoF).length ? currentHoF : null;
+        }).then(function() {
+            return true;
         }).catch(function(error) {
+            // Quien llama avisa con un solo mensaje que diga qué se hizo y qué no.
             console.error('Error actualizando el Hall of Fame:', error);
-            alert('⚠️ No se pudo actualizar el Hall of Fame.');
+            return false;
         });
     }
+
+    const AVISO_HOF_FALLIDO = '\n\n⚠️ Pero NO se pudo actualizar el Hall of Fame: revísalo a mano en el panel (Hall of Fame manual).';
 
     function guardarHoFManual() {
         const inputStr = document.getElementById('hofManualInput').value.trim();
@@ -3393,10 +3418,12 @@
                 if (!line.trim()) return;
                 let partes = line.split('=');
                 let userReal = partes.length === 2 ? partes[0].trim() : '';
-                let count = partes.length === 2 ? parseInt(partes[1].trim(), 10) : NaN;
+                let cantidad = partes.length === 2 ? partes[1].trim() : '';
+                let count = /^\d+$/.test(cantidad) ? parseInt(cantidad, 10) : NaN;
 
-                // Solo nombres válidos de Telegram: Firebase no admite claves con ". # $ [ ] /"
-                if (/^@\w+$/.test(userReal) && !isNaN(count)) {
+                // Solo nombres válidos de Telegram (Firebase no admite claves con
+                // ". # $ [ ] /") y un número de juegos de 1 en adelante.
+                if (/^@\w+$/.test(userReal) && count >= 1) {
                     newHoF[userReal.toLowerCase()] = { user: userReal, total: count };
                 } else {
                     lineasIgnoradas.push(line.trim());
@@ -3404,7 +3431,7 @@
             });
         }
 
-        if (lineasIgnoradas.length && !confirm("⚠️ Estas líneas no tienen el formato @usuario = cantidad y se ignorarán:\n\n" + lineasIgnoradas.join('\n') + "\n\n¿Continuar de todos modos?")) return;
+        if (lineasIgnoradas.length && !confirm("⚠️ Estas líneas no tienen el formato @usuario = cantidad (1 o más juegos) y se ignorarán:\n\n" + lineasIgnoradas.join('\n') + "\n\n¿Continuar de todos modos?")) return;
         
         db.ref('hall_of_fame_juegos').set(newHoF).then(() => {
             alert("Hall of Fame actualizado manualmente.");
@@ -4923,12 +4950,12 @@
             // ganador, el historial no se toca.
             if (estado === 'programado' || estado === 'error') {
                 if (!confirm('⚠️ ¿Deseas BORRAR el sorteo programado?\n\n' + avisoHoF + '\n\nEl historial de ganadores no se modifica.')) return;
-                return Promise.all([
-                    actualizarHoF('', lineasUsadas),
-                    db.ref().update({ sorteo_actual: null, sorteo_privado: null })
-                ]).then(function() {
-                    alert('Programación borrada y Hall of Fame revertido con éxito.');
-                });
+                // Primero se borra el sorteo; el Hall of Fame solo si eso ha ido bien.
+                return db.ref().update({ sorteo_actual: null, sorteo_privado: null })
+                    .then(() => actualizarHoF('', lineasUsadas))
+                    .then(function(hofOk) {
+                        alert(hofOk ? 'Programación borrada y Hall of Fame revertido con éxito.' : '✅ Programación borrada.' + AVISO_HOF_FALLIDO);
+                    });
             }
 
             if (dataSorteo && dataSorteo.ganador) {
@@ -4957,14 +4984,13 @@
                         : 'No se ha encontrado a ' + ganador.user + ' en el historial, así que el historial no se modificará.';
                     if (!confirm('⚠️ ¿Deseas BORRAR el último sorteo?\n\n' + avisoHistorial + '\n' + avisoHoF)) return;
 
-                    const operaciones = [
-                        actualizarHoF('', lineasUsadas),
-                        db.ref().update({ sorteo_actual: null, sorteo_privado: null })
-                    ];
+                    const operaciones = [db.ref().update({ sorteo_actual: null, sorteo_privado: null })];
                     if (keyBorrar) operaciones.push(db.ref('historial_ganadores/' + keyBorrar).remove());
-                    return Promise.all(operaciones).then(function() {
-                        alert('Último sorteo borrado con éxito.');
-                    });
+                    return Promise.all(operaciones)
+                        .then(() => actualizarHoF('', lineasUsadas))
+                        .then(function(hofOk) {
+                            alert(hofOk ? 'Último sorteo borrado con éxito.' : '✅ Último sorteo borrado.' + AVISO_HOF_FALLIDO);
+                        });
                 });
             }
 
@@ -5088,7 +5114,7 @@
                 if (esPrueba) return tirada.then(() => alert("🧪 Tirada de prueba realizada. No se ha guardado nada."));
                 return tirada
                     .then(() => actualizarHoF(rawLines, lineasProgramacionAnterior))
-                    .then(() => alert("¡Sorteo finalizado y Hall of Fame actualizado!"));
+                    .then(hofOk => alert(hofOk ? "¡Sorteo finalizado y Hall of Fame actualizado!" : "✅ Sorteo finalizado." + AVISO_HOF_FALLIDO));
             }
 
             const timeParts = timeVal.split(':');
@@ -5146,7 +5172,7 @@
                 }
             })
                 .then(() => actualizarHoF(rawLines, lineasProgramacionAnterior))
-                .then(() => alert("¡Sorteo programado con éxito para el " + textoFecha + "!"));
+                .then(hofOk => alert(hofOk ? "¡Sorteo programado con éxito para el " + textoFecha + "!" : "✅ Sorteo programado para el " + textoFecha + "." + AVISO_HOF_FALLIDO));
         }).catch(error => {
             console.error('Error guardando el sorteo:', error);
             alert('❌ No se pudo programar el sorteo.');

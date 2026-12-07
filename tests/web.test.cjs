@@ -166,6 +166,24 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
   await page.waitForTimeout(300);
   const hm = await db('hall_of_fame_juegos');
   check(hm && hm['@uno'] && Object.keys(hm).length === 1, 'HoF manual ignora usuario inválido y guarda el resto');
+  await ev(() => { window.__confirms = []; document.getElementById('hofManualInput').value = '@uno = 3\n@cero = 0\n@neg = -2\n@raro = 4x'; guardarHoFManual(); });
+  await page.waitForTimeout(300);
+  const hm2 = await db('hall_of_fame_juegos');
+  check(hm2 && Object.keys(hm2).join() === '@uno' && (await ev(() => window.__confirms.join('|'))).includes('@neg = -2'), 'HoF manual: no acepta 0, negativos ni números con letras');
+
+  // Si falla el Hall of Fame, un solo aviso que lo dice (sin "con éxito")
+  {
+    const hofAntes = await db('hall_of_fame_juegos'), saAntes = await db('sorteo_actual'), privAntes = await db('sorteo_privado');
+    await ev(() => { window.__alerts = []; window.__failTransactions = true; window.__DB__.set('sorteo_actual', null);
+      document.getElementById('listInput').value = '1-@HofFalla'; document.getElementById('drawDateInput').value = ''; document.getElementById('drawTimeInput').value = '21:00'; programarOEjecutarSorteo(); });
+    await page.waitForTimeout(300);
+    const avisos = await ev(() => window.__alerts.slice());
+    check(avisos.length === 1 && /NO se pudo actualizar el Hall of Fame/.test(avisos[0]) && !/con éxito/.test(avisos[0]), 'aviso: programar con fallo del HoF da un único mensaje claro: ' + JSON.stringify(avisos));
+    await ev(() => { window.__alerts = []; borrarUltimoSorteo(); }); await page.waitForTimeout(300);
+    const avisos2 = await ev(() => window.__alerts.slice());
+    check(avisos2.length === 1 && /Programación borrada\./.test(avisos2[0]) && /NO se pudo/.test(avisos2[0]), 'aviso: borrar con fallo del HoF lo dice: ' + JSON.stringify(avisos2));
+    await ev(g => { window.__failTransactions = false; window.__DB__.set('hall_of_fame_juegos', g.h); window.__DB__.set('sorteo_actual', g.sa); window.__DB__.set('sorteo_privado', g.p); }, { h: hofAntes, sa: saAntes, p: privAntes });
+  }
 
   // Estado error del Worker
   const hofE0 = await db('hall_of_fame_juegos');
@@ -913,9 +931,26 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     await ev(() => mostrarJuegosMesYArcade({ juegosMes: [{ titulo: 'Not a Hero', plataformas: 'los sistemas Nintendo Switch, Android y PC Steam. Se Recomienda la version Android' }], juegosArcade: [] }, 'Diciembre'));
     const texto = await page.$eval('#juegosMesLista', e => e.textContent);
     check(texto.includes('Nintendo Switch, Android y PC Steam') && !/sistemas|Recomienda/i.test(texto), 'plataformas: en pantalla solo salen los nombres');
+    // Duración de HowLongToBeat
+    check(casos[0].duracion === '5 h' && casos[1].duracion === '5 h', 'duración: "5 Horas." pasa a "5 h"');
+    check(JSON.stringify(await ev(() => ['20 - 25 Horas', '45 minutos.', '1 hora'].map(normalizarDuracion))) === JSON.stringify(['20 - 25 h', '45 min', '1 h']), 'duración: rangos, minutos y singular');
+    await ev(() => mostrarJuegosMesYArcade({ juegosMes: [{ titulo: 'Not a Hero', plataformas: 'PC', duracion: '5 h' }, { titulo: 'Sin datos', plataformas: '' }], juegosArcade: [] }, 'Diciembre'));
+    const filas = await page.$$eval('#juegosMesLista .custom-item', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+    check(filas[0].includes('PC · ⏱️ 5 h') && !filas[1].includes('⏱️'), 'duración: se muestra junto a las plataformas (y nada si no la hay): ' + JSON.stringify(filas));
+    // Los juegos guardados sin duración (formato antiguo) se vuelven a leer de Telegram una vez
+    const guardado = { mes: await db('mes_sorteo'), jp: await db('juegos_proximo_sorteo') };
+    await ev(() => { window.__orig2 = obtenerJuegosMesYArcade; window.__pedidos2 = 0; juegosBuscadosMes = '';
+      obtenerJuegosMesYArcade = () => { window.__pedidos2++; return Promise.resolve({ juegosMes: [{ titulo: 'Nuevo', plataformas: 'PC', duracion: '3 h' }], juegosArcade: [] }); };
+      window.__DB__.set('mes_sorteo', 'Enero'); window.__DB__.set('juegos_proximo_sorteo', { mes: 'Enero', juegosMes: [{ titulo: 'Viejo', plataformas: 'PC' }], juegosArcade: [], timestamp: 1 }); });
+    await page.waitForTimeout(200);
+    check(await ev(() => window.__pedidos2) === 1 && (await page.textContent('#juegosMesLista')).includes('⏱️ 3 h'), 'duración: los juegos guardados con el formato antiguo se actualizan desde Telegram');
+    await ev(() => { juegosBuscadosMes = ''; window.__DB__.set('juegos_proximo_sorteo', { mes: 'Enero', juegosMes: [{ titulo: 'Actual', plataformas: 'PC', duracion: '2 h' }], juegosArcade: [], timestamp: 2, version: VERSION_JUEGOS }); });
+    await page.waitForTimeout(200);
+    check(await ev(() => window.__pedidos2) === 1, 'duración: con el formato nuevo no se vuelve a pedir a Telegram');
+    await ev(g => { obtenerJuegosMesYArcade = window.__orig2; window.__DB__.set('juegos_proximo_sorteo', g.jp); window.__DB__.set('mes_sorteo', g.mes); }, guardado);
   }
   // Visitor doesn't write Telegram list
-  check(!errors.some(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes/.test(x)), 'sin errores JS inesperados: ' + JSON.stringify(errors.filter(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes/.test(x))));
+  check(!errors.some(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes|Error actualizando el Hall of Fame/.test(x)), 'sin errores JS inesperados: ' + JSON.stringify(errors.filter(x => !/Telegram|Sheets|Cloudflare|Failed to load|500|Error iniciando sesión|integrity|Error en la copia previa|Error añadiendo ganadores manuales|Error guardando la lista de participantes|Error actualizando el Hall of Fame/.test(x))));
   await browser.close();
   console.log(failures ? `${failures} FALLOS` : 'TODO OK');
   process.exit(failures ? 1 : 0);

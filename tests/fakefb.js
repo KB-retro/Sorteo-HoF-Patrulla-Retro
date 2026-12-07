@@ -22,7 +22,7 @@
     update(o){ if (window.__failWrites) return Promise.reject(new Error('PERMISSION_DENIED')); try{ for(const k of Object.keys(o)) setAt(p+'/'+k,o[k]); return Promise.resolve(); }catch(e){ return Promise.reject(e);} },
     remove(){ if (window.__failWrites) return Promise.reject(new Error('PERMISSION_DENIED')); setAt(p,null); return Promise.resolve(); },
     push(v){ if (window.__failWrites) { const r=Promise.reject(new Error('PERMISSION_DENIED')); r.catch(()=>{}); return { then: r.then.bind(r), catch: r.catch.bind(r) }; } const k=pushId(); const pr=ref(p+'/'+k).set(v); const r=ref(p+'/'+k); r.then=pr.then.bind(pr); r.key=k; return r; },
-    transaction(fn){ try{ const nv=fn(clone(get(p))); setAt(p,nv); return Promise.resolve({committed:true,snapshot:snap(p)});}catch(e){return Promise.reject(e);} },
+    transaction(fn){ if (window.__failTransactions) return Promise.reject(new Error('PERMISSION_DENIED')); try{ const nv=fn(clone(get(p))); setAt(p,nv); return Promise.resolve({committed:true,snapshot:snap(p)});}catch(e){return Promise.reject(e);} },
     limitToLast(){ return ref(p); }
   };}
   window.__DB__ = { get: p=>clone(get(p)), set: setAt };
