@@ -1020,7 +1020,7 @@
         /* ============================================================
            DISTRIBUCIÓN SEGÚN LA PANTALLA
            ============================================================ */
-        :root { --zoom: 1; --arriba-listas: 64px; --abajo-listas: 12px; --fondo-panel: #1e293b; }
+        :root { --zoom: 1; --arriba-listas: 64px; --abajo-listas: 12px; --fondo-panel: #1e293b; --boton-lista: #334155; }
 
         /* Apaisado y no muy alto (móvil girado, consolas, Steam Deck,
            portátiles): cabecera compacta y centrada, con el buscador y
@@ -1094,13 +1094,19 @@
             }
             .tabs-listas { flex: 0 0 auto; }
             .col-listas > .card {
-                flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+                flex: 1 1 auto; min-height: 0; overflow-y: auto;
                 scrollbar-width: thin; scrollbar-color: var(--accent) transparent;
             }
             /* El buscador de cada lista se queda arriba al desplazarla */
             .col-listas .buscador-lista {
                 position: sticky; top: -18px; z-index: 2; background: var(--fondo-panel);
                 margin: -18px -18px 10px !important; padding: 12px 18px 8px;
+            }
+            /* …y el botón de ver todo / recoger, abajo, siempre a mano */
+            .col-listas .btn-toggle-view {
+                position: sticky; bottom: -18px; z-index: 2;
+                background-color: var(--boton-lista) !important;
+                box-shadow: 0 0 0 8px var(--fondo-panel), 0 10px 0 8px var(--fondo-panel) !important;
             }
             .col-principal, #colListas, .col-listas .card { scroll-margin-top: var(--arriba-listas); }
         }
@@ -1165,7 +1171,7 @@
             --card: rgba(12, 8, 34, .9);
             --accent: #a855f7; --accent-hover: #9333ea;
             --neon: #a855f7; --neon-cian: #22d3ee; --neon-rosa: #ec4899;
-            --fondo-panel: #0c0822;
+            --fondo-panel: #0c0822; --boton-lista: #0e2a3d;
         }
         /* Líneas de barrido (no se pueden pulsar; desaparecen al imprimir) */
         body::after {
@@ -4911,8 +4917,17 @@
         }
     }
 
-    // Al recoger una lista larga, su panel vuelve arriba
-    function subirLista(id, desplegada) { const c = document.getElementById(id); if (c && !desplegada) c.scrollTop = 0; }
+    // En PC y en horizontal las listas van en un panel del alto de la pantalla:
+    // al desplegar una, la página baja hasta dejar el panel entero a la vista
+    // (con el botón de recoger abajo); al recogerla, el panel vuelve arriba.
+    function subirLista(id, desplegada) {
+        const c = document.getElementById(id), col = document.getElementById('colListas');
+        if (!c) return;
+        if (!desplegada) { c.scrollTop = 0; return; }
+        if (col && getComputedStyle(col).position === 'sticky' && col.getBoundingClientRect().bottom > window.innerHeight) {
+            col.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
     function toggleWinnersView() { isWinnersExpanded = !isWinnersExpanded; refrescarHistorialAntiSpoiler(); subirLista('winnersCountCard', isWinnersExpanded); }
     function toggleHistoryView() { isHistoryExpanded = !isHistoryExpanded; refrescarHistorialAntiSpoiler(); subirLista('historyCard', isHistoryExpanded); }
     function toggleHoFView() { isHoFExpanded = !isHoFExpanded; refrescarHistorialAntiSpoiler(); subirLista('hallOfFameCard', isHoFExpanded); }
