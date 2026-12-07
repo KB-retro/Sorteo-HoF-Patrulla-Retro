@@ -912,6 +912,28 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     check(!(await page.$eval('#listInput', e => e.value)).includes('@Otro'), 'lista: Telegram no pisa lo que el admin está escribiendo');
     await ev(a => { isUserEditingList = false; isAdminLoggedIn = a; }, adminAntes); telegramHtml = null;
   }
+  // Estadísticas antiguas (agosto–octubre de 2026) desde las copias
+  {
+    const adminAntes = await ev(() => isAdminLoggedIn);
+    const histAntes = await db('historial_ganadores');
+    const datos = fs.readFileSync(path.join(REPO, 'datos', 'estadisticas-antiguas.json'), 'utf8');
+    await ev(d => { window.__fetchOrig = window.fetch; window.fetch = (u, o) => String(u).includes('estadisticas-antiguas.json') ? Promise.resolve(new Response(d, { status: 200 })) : window.__fetchOrig(u, o);
+      isAdminLoggedIn = true; window.__alerts = []; window.__confirms = []; }, datos);
+    await ev(h => window.__DB__.set('historial_ganadores', h), backup.historial_ganadores); await page.waitForTimeout(100);
+    await ev(() => completarEstadisticasAntiguas()); await page.waitForTimeout(200);
+    const ago = await db('historial_ganadores/-P03a7H1KNYLRu2jCxwD'), sep = await db('historial_ganadores/-P2spo1gWaPYD1EEus0Y');
+    check(ago.participantes.length === 43 && ago.arcade.includes('@Shaggylish') && sep.participantes.length === 50 && ago.user === '@Shaggylish', 'estadísticas antiguas: se completan los sorteos que están en el historial');
+    check((await ev(() => window.__confirms.slice(-1)[0] || '')).includes('Agosto 2026') && (await ev(() => window.__alerts.slice(-1)[0] || '')).includes('2 sorteos'), 'estadísticas antiguas: pide confirmar y dice cuántos ha completado');
+    const ficha = await ev(() => datosDeUsuario('@Shaggylish').estadisticas);
+    check(ficha && ficha.desde === 'Agosto 2026' && ficha.sorteos >= 1, 'estadísticas antiguas: la ficha cuenta desde agosto de 2026');
+    await ev(() => completarEstadisticasAntiguas()); await page.waitForTimeout(200);
+    check((await ev(() => window.__alerts.slice(-1)[0] || '')).includes('No hay nada que completar'), 'estadísticas antiguas: una segunda vez no cambia nada');
+    await ev(() => { window.__DB__.set('historial_ganadores/-P2spo1gWaPYD1EEus0Y/participantes', null); window.__DB__.set('historial_ganadores/-P2spo1gWaPYD1EEus0Y/ticket', '999-@Otro'); });
+    await ev(() => completarEstadisticasAntiguas()); await page.waitForTimeout(200);
+    check(!(await db('historial_ganadores/-P2spo1gWaPYD1EEus0Y/participantes')), 'estadísticas antiguas: no toca un sorteo con otro boleto');
+    await ev(g => { window.fetch = window.__fetchOrig; isAdminLoggedIn = g.a; window.__DB__.set('historial_ganadores', g.h); }, { a: adminAntes, h: histAntes });
+    await page.waitForTimeout(100);
+  }
   // Corrección manual de la lista: manda mientras Telegram no cambie
   {
     const adminAntes = await ev(() => isAdminLoggedIn);

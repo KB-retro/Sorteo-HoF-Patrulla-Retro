@@ -1409,6 +1409,11 @@
                 </div>
                 <input type="file" id="jsonFileInput" accept=".json" class="hidden" onchange="restaurarDesdeJSON(event)">
             </div>
+            <div class="admin-section bloque-ajustes">
+                <div class="bloque-titulo">📊 Estadísticas antiguas</div>
+                <p class="paso-ayuda">Añade a la ficha de cada usuario los sorteos de agosto, septiembre y octubre de 2026, sacados de las copias de GitHub. Solo hace falta una vez.</p>
+                <button class="btn-secundario" style="width:100%;" onclick="completarEstadisticasAntiguas()">📊 Completar estadísticas antiguas</button>
+            </div>
         </div>
 
         <!-- ===== BOTÓN PARA MOSTRAR/OCULTAR AJUSTES AVANZADOS ===== -->
@@ -2903,6 +2908,37 @@
             }
         };
         reader.readAsText(file);
+    }
+
+    // Las fichas solo tienen estadísticas de los sorteos que guardan sus
+    // participantes (desde noviembre de 2026). Este botón añade las de agosto
+    // a octubre, sacadas de las copias de GitHub (datos/estadisticas-antiguas.json).
+    // Solo completa los sorteos que siguen en el historial con el mismo ganador
+    // y boleto, y que aún no tienen esos datos.
+    async function completarEstadisticasAntiguas() {
+        if (!isAdminLoggedIn) return alert("❌ No tienes permisos de administrador.");
+        try {
+            const respuesta = await fetch('datos/estadisticas-antiguas.json', { cache: 'no-store' });
+            if (!respuesta.ok) throw new Error('No se pudo leer el archivo de datos (' + respuesta.status + ').');
+            const antiguas = await respuesta.json();
+            const historial = (await db.ref('historial_ganadores').once('value')).val() || {};
+            const cambios = {}, nombres = [];
+            Object.keys(antiguas).forEach(function(key) {
+                const dato = antiguas[key], item = historial[key];
+                if (!item || Array.isArray(item.participantes)) return;
+                if (String(item.user || '').toLowerCase() !== String(dato.user).toLowerCase() || item.ticket !== dato.ticket) return;
+                cambios['historial_ganadores/' + key + '/arcade'] = dato.arcade;
+                cambios['historial_ganadores/' + key + '/participantes'] = dato.participantes;
+                nombres.push((item.fecha || dato.fecha) + ' (' + item.user + ', ' + dato.participantes.length + ' participantes)');
+            });
+            if (!nombres.length) return alert('✅ No hay nada que completar: esos sorteos ya tienen sus estadísticas (o ya no están en el historial).');
+            if (!confirm('📊 Se añadirán las estadísticas de estos sorteos:\n\n• ' + nombres.join('\n• ') + '\n\n¿Continuar?')) return;
+            await db.ref().update(cambios);
+            alert('✅ Estadísticas completadas: ' + nombres.length + (nombres.length === 1 ? ' sorteo.' : ' sorteos.'));
+        } catch (error) {
+            console.error('Error completando las estadísticas antiguas:', error);
+            alert('❌ No se pudieron completar las estadísticas.\n\n' + (error && error.message ? error.message : error));
+        }
     }
 
     const logoImg = document.querySelector('.header-logo');
