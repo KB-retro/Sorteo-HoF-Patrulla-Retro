@@ -15,6 +15,7 @@ const backup = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'back
 const initial = { historial_ganadores: backup.historial_ganadores, hall_of_fame_juegos: backup.hall_of_fame_juegos, regalos: backup.regalos, mes_sorteo: 'Octubre' };
 let failures = 0;
 const workerUrls = [];
+const conDiaDelCanal = t => /\d\d\/\d\d · \d\d:\d\d/.test(t) && !/anunciado/.test(t);
 const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) failures++; };
 (async () => {
   const browser = await chromium.launch();
@@ -1092,7 +1093,14 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     check(await ev(() => window.__fetchPasados === 0 && JSON.stringify(window.__DB__.get('')) === window.__dbAntesPasados), 'juegos pasados: no gasta nada del Worker ni de Firebase');
     // Mes nuevo: se empieza de cero
     await ev(d => mostrarJuegosMesYArcade(d, 'Enero'), datosPasados);
-    check((await page.$$('.check-juego:checked')).length === 0 && (await page.textContent('#progresoJuegosMes')).includes('0/2') && (await ev(() => localStorage.getItem('juegosPasados'))) === null, 'juegos pasados: se borran al cambiar de mes');
+    check((await page.$$('.check-juego:checked')).length === 0 && (await page.textContent('#progresoJuegosMes')).includes('0/2'), 'juegos pasados: al cambiar de mes se empieza de cero');
+    await page.$eval('#juegosArcadeLista .custom-item:nth-child(2) .check-juego', e => e.click());
+    const trasCambio = await ev(() => JSON.parse(localStorage.getItem('juegosPasados')));
+    check(trasCambio.mes === 'Enero' && JSON.stringify(Object.keys(trasCambio.juegos)) === '["arcade:pang"]', 'juegos pasados: lo del mes anterior se sustituye al marcar en el nuevo: ' + JSON.stringify(trasCambio));
+    // Al cargar, los juegos pueden pintarse antes de saber el mes: no se pierde nada
+    await ev(d => mostrarJuegosMesYArcade(d, ''), datosPasados);
+    await ev(d => mostrarJuegosMesYArcade(d, 'enero'), datosPasados);
+    check(await ev(() => document.querySelector('#juegosArcadeLista .custom-item:nth-child(2) .check-juego').checked && JSON.parse(localStorage.getItem('juegosPasados')).juegos['arcade:pang']), 'juegos pasados: no se borran si al cargar aún no se sabe el mes');
     // Del mismo mes pero de hace más de 45 días (el año anterior): también se borra
     await ev(() => localStorage.setItem('juegosPasados', JSON.stringify({ mes: 'Enero', desde: Date.now() - 50 * 86400000, juegos: { 'mes:sonic': 1 } })));
     await ev(d => mostrarJuegosMesYArcade(d, 'Enero'), datosPasados);
@@ -1161,7 +1169,7 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     await ev(t => { window.__DB__.set('sorteo_actual', { status: 'inactivo' }); fechaSorteoTelegram = { inicio: t, mes: 'Enero' }; }, t0);
     await page.waitForTimeout(1200);
     const franja = await page.textContent('#estadoSorteo');
-    check(franja.includes('Sorteo de Enero') && franja.includes('anunciado en el canal') && await page.isVisible('#botonCalendario'), 'calendario: sin programar, usa el día anunciado en el canal ' + JSON.stringify(franja));
+    check(franja.includes('Sorteo de Enero') && conDiaDelCanal(franja) && await page.isVisible('#botonCalendario'), 'calendario: sin programar, usa el día anunciado en el canal ' + JSON.stringify(franja));
     await ev(() => { fechaSorteoTelegram = { inicio: Date.now() - 1000, mes: 'Enero' }; });
     await page.waitForTimeout(1200);
     check(!(await page.isVisible('#botonCalendario')), 'calendario: sin botón si el día anunciado ya ha pasado');
@@ -1203,19 +1211,19 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     await page.waitForTimeout(1500);
     const jp = await db('juegos_proximo_sorteo');
     const franjaF = await page.textContent('#estadoSorteo');
-    check(await ev(() => window.__pedidosF) === 1 && franjaF.includes('31/12') && franjaF.includes('anunciado en el canal') && jp.juegosMes[0].titulo === 'Guardado' && jp.juegosArcade[0] === 'Arcade guardado' && (await page.textContent('#juegosMesLista')).includes('Guardado') && !('fechaSorteo' in jp),
+    check(await ev(() => window.__pedidosF) === 1 && franjaF.includes('31/12') && conDiaDelCanal(franjaF) && jp.juegosMes[0].titulo === 'Guardado' && jp.juegosArcade[0] === 'Arcade guardado' && (await page.textContent('#juegosMesLista')).includes('Guardado') && !('fechaSorteo' in jp),
       'Telegram: sin fecha, se busca en el canal una vez y se muestra sin tocar los juegos guardados (un visitante no guarda nada) ' + JSON.stringify(franjaF));
     await ev(() => window.__DB__.set('juegos_proximo_sorteo/fechaSorteo', null)); await page.waitForTimeout(300);
     check(await ev(() => window.__pedidosF) === 1, 'Telegram: el canal se mira solo una vez por visita');
     await page.waitForTimeout(1200);
-    check((await page.textContent('#estadoSorteo')).includes('anunciado en el canal') && await page.isVisible('#botonCalendario'), 'Telegram: la fecha encontrada en la visita no se pierde al cambiar los datos guardados');
+    check(conDiaDelCanal(await page.textContent('#estadoSorteo')) && await page.isVisible('#botonCalendario'), 'Telegram: la fecha encontrada en la visita no se pierde al cambiar los datos guardados');
     await ev(() => { obtenerJuegosMesYArcade = window.__origF; });
     telegramHtml = null;
     await ev(f => { window.__DB__.set('sorteo_actual', { status: 'inactivo' }); window.__DB__.set('mes_sorteo', 'Diciembre');
       window.__DB__.set('juegos_proximo_sorteo', { mes: 'Diciembre', juegosMes: [{ titulo: 'X', plataformas: 'PC' }], juegosArcade: [], fechaSorteo: f, timestamp: 1, version: VERSION_JUEGOS }); }, Date.now() + 5 * 86400000);
     await page.waitForTimeout(1300);
     const franja = await page.textContent('#estadoSorteo');
-    check(franja.includes('anunciado en el canal') && await page.isVisible('#botonCalendario'), 'Telegram: la franja muestra el día anunciado y el botón del calendario ' + JSON.stringify(franja));
+    check(conDiaDelCanal(franja) && await page.isVisible('#botonCalendario'), 'Telegram: la franja muestra el día anunciado y el botón del calendario ' + JSON.stringify(franja));
     await ev(g => { window.__DB__.set('juegos_proximo_sorteo', g.jp); window.__DB__.set('mes_sorteo', g.mes); window.__DB__.set('sorteo_actual', g.sa); fechaSorteoTelegram = null; }, guardado);
     await page.waitForTimeout(300);
   }

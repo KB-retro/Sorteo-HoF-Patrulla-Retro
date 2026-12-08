@@ -3562,17 +3562,20 @@
         return tipo + ':' + normalizarTexto(titulo).replace(/\s+/g, ' ');
     }
 
+    // Leer nunca borra nada: al cargar la web, los juegos pueden pintarse un
+    // momento antes de saber el mes. Lo de otro mes simplemente no se muestra,
+    // y se sustituye la primera vez que se marca algo del mes nuevo.
     function leerJuegosPasados(mes) {
-        mesJuegosPasados = mes || '';
+        if (mes) mesJuegosPasados = mes;
+        const mesActual = normalizarTexto(mesJuegosPasados);
         let datos = null;
         try { datos = JSON.parse(localStorage.getItem(CLAVE_JUEGOS_PASADOS) || 'null'); } catch (e) { datos = null; }
         const valido = datos && typeof datos === 'object' && datos.juegos && typeof datos.juegos === 'object' &&
-            datos.mes === mesJuegosPasados && Date.now() - (Number(datos.desde) || 0) < DURACION_JUEGOS_PASADOS;
-        if (valido) return datos;
-        // Mes nuevo: se empieza de cero
-        const nuevo = { mes: mesJuegosPasados, desde: Date.now(), juegos: {} };
-        if (datos) { try { localStorage.removeItem(CLAVE_JUEGOS_PASADOS); } catch (e) {} }
-        return nuevo;
+            Date.now() - (Number(datos.desde) || 0) < DURACION_JUEGOS_PASADOS &&
+            (!mesActual || !datos.mes || normalizarTexto(datos.mes) === mesActual);
+        if (valido) return { mes: mesJuegosPasados || datos.mes || '', desde: Number(datos.desde), juegos: datos.juegos };
+        // Mes nuevo (o caducado): se empieza de cero
+        return { mes: mesJuegosPasados, desde: Date.now(), juegos: {} };
     }
 
     function guardarJuegosPasados(datos) {
@@ -4272,7 +4275,7 @@
         const evento = esPrueba ? null : datosEventoSorteo(ahora);
         if (evento && evento.anunciado && clase === 'pendiente') {
             const fecha = new Date(evento.inicio);
-            html = '⏳ <span class="estado-largo">Sorteo de </span>' + escapeHtmlSimple(evento.mes || mesSorteoActivo) + ': <b>' + escapeHtmlSimple(textoDiaHora(fecha)) + '</b><span class="estado-largo"> (anunciado en el canal)</span>';
+            html = '⏳ <span class="estado-largo">Sorteo de </span>' + escapeHtmlSimple(evento.mes || mesSorteoActivo) + ': <b>' + escapeHtmlSimple(textoDiaHora(fecha)) + '</b>';
             clase = 'proximo';
         }
         const conCalendario = !!evento && (clase === 'proximo');
