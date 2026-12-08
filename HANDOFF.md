@@ -3,7 +3,7 @@
 Documento de traspaso: qué es el proyecto, cómo funciona, cómo se trabaja en él
 y qué decisiones ha tomado el dueño. Pensado para quien continúe el trabajo
 (una persona u otra sesión de Claude). Estado a 7 de diciembre de 2026
-(`main` = PR #34 fusionado; PR #35 en curso).
+(`main` = PR #35 fusionado; PR #36 en curso).
 
 ## 1. Qué es
 
@@ -189,6 +189,7 @@ npm test        # web.test.cjs (Chromium + Firebase simulado) y worker.test.mjs
 | #33 | Quitado el botón «📊 Estadísticas antiguas» (ya no hacía falta) y su archivo `datos/estadisticas-antiguas.json`. |
 | #34 | Mejoras de la revisión: las listas ya no comparan todo el historial cada segundo; imagen de vista previa ligera (`vista-previa.jpg`, 1200×630) al compartir el enlace; modo sin conexión (`sw.js`) con aviso «Sin conexión»; Firebase se carga sin bloquear el pintado; el buscador de juegos descarga la hoja una sola vez; etiquetas para lectores de pantalla; botón «📅 Calendario» en la franja (Google Calendar en Android, .ics en el resto) con el sorteo programado o, si aún no lo está, con el día anunciado en el canal («…el día 31 de Diciembre del 2026 a las 21:00»), que se lee junto a los juegos del mes (solo fechas futuras; si falta, cada visita mira el canal una vez y añade solo la fecha). |
 | #35 | Arreglos de la auditoría: sin conexión funciona desde la primera visita (`sw.js` guarda también Firebase y el confeti, y nunca guarda una respuesta mala); Firebase con `crossorigin`; la fecha del canal no se pierde para los visitantes; fechas imposibles descartadas; el aviso «Sin conexión» no tapa el botón CRT; los clics antes de que cargue todo se repiten al terminar; `.ics` con líneas de 75 bytes como mucho. |
+| #36 | Juegos pasados: cada visitante marca con una casilla los juegos y arcades del mes que se ha pasado, con contador (✅ 1/3). Se guarda solo en su navegador (`localStorage`, clave `juegosPasados`), sin Worker ni Firebase, y se borra al cambiar el mes (o si tiene más de 45 días). |
 
 ## 8. Decisiones del dueño (no volver a proponer sin motivo)
 

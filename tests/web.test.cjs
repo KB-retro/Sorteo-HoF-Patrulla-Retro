@@ -1068,6 +1068,40 @@ const check = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) 
     await ev(() => mostrarJuegosMesYArcade({ juegosMes: [{ titulo: 'Not a Hero', plataformas: 'PC', duracion: '5 h' }, { titulo: 'Sin datos', plataformas: '' }], juegosArcade: [] }, 'Diciembre'));
     const filas = await page.$$eval('#juegosMesLista .custom-item', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
     check(filas[0].includes('PC · ⏱️ 5 h') && !filas[1].includes('⏱️'), 'duración: se muestra junto a las plataformas (y nada si no la hay): ' + JSON.stringify(filas));
+    // Juegos pasados: cada visitante los marca en su dispositivo (sin Worker ni Firebase)
+    await ev(() => { localStorage.removeItem('juegosPasados'); window.__fetchPasados = 0; window.__fetchOrigP = window.fetch; window.fetch = function () { window.__fetchPasados++; return window.__fetchOrigP.apply(this, arguments); };
+      window.__dbAntesPasados = JSON.stringify(window.__DB__.get(''));
+      window.__cajaOculta = document.getElementById('juegosProximoSorteo').classList.contains('hidden'); document.getElementById('juegosProximoSorteo').classList.remove('hidden'); });
+    const datosPasados = { juegosMes: [{ titulo: 'Sonic', plataformas: 'PC' }, { titulo: 'Zelda', plataformas: '' }], juegosArcade: ['Metal Slug', 'Pang'] };
+    await ev(d => mostrarJuegosMesYArcade(d, 'Diciembre'), datosPasados);
+    check((await page.$$('#juegosMesLista .check-juego')).length === 2 && (await page.$$('#juegosArcadeLista .check-juego')).length === 2, 'juegos pasados: cada juego y arcade tiene su casilla');
+    check((await page.textContent('#progresoJuegosMes')).includes('0/2') && (await page.textContent('#progresoJuegosArcade')).includes('0/2'), 'juegos pasados: contador a cero al empezar');
+    await page.$eval('#juegosMesLista .custom-item:nth-child(2) .check-juego', e => e.click());
+    await page.$eval('#juegosArcadeLista .custom-item:nth-child(1) .check-juego', e => e.click());
+    check((await page.textContent('#progresoJuegosMes')).includes('1/2') && (await page.textContent('#progresoJuegosArcade')).includes('1/2'), 'juegos pasados: el contador sube al marcar');
+    check(await ev(() => document.querySelector('#juegosMesLista .custom-item:nth-child(2)').classList.contains('juego-pasado')), 'juegos pasados: el juego marcado se resalta');
+    const guardadoPasados = await ev(() => JSON.parse(localStorage.getItem('juegosPasados')));
+    check(guardadoPasados.mes === 'Diciembre' && guardadoPasados.juegos['mes:zelda'] && guardadoPasados.juegos['arcade:metal slug'] && Object.keys(guardadoPasados.juegos).length === 2, 'juegos pasados: se guarda en el navegador: ' + JSON.stringify(guardadoPasados));
+    // Al volver a pintar (como al recargar) siguen marcados
+    await ev(d => mostrarJuegosMesYArcade(d, 'Diciembre'), datosPasados);
+    check(await ev(() => document.querySelector('#juegosMesLista .custom-item:nth-child(2) .check-juego').checked && !document.querySelector('#juegosMesLista .custom-item:nth-child(1) .check-juego').checked && document.querySelector('#juegosArcadeLista .custom-item:nth-child(1) .check-juego').checked), 'juegos pasados: se recuerdan al volver a entrar');
+    check(await ev(() => !!document.querySelector('#juegosMesLista .custom-item:nth-child(1) a[href*="mobygames"]')), 'juegos pasados: el enlace a MobyGames sigue ahí');
+    // Desmarcar
+    await page.$eval('#juegosArcadeLista .custom-item:nth-child(1) .check-juego', e => e.click());
+    check((await page.textContent('#progresoJuegosArcade')).includes('0/2') && !(await ev(() => JSON.parse(localStorage.getItem('juegosPasados')).juegos['arcade:metal slug'])), 'juegos pasados: se puede desmarcar');
+    check(await ev(() => window.__fetchPasados === 0 && JSON.stringify(window.__DB__.get('')) === window.__dbAntesPasados), 'juegos pasados: no gasta nada del Worker ni de Firebase');
+    // Mes nuevo: se empieza de cero
+    await ev(d => mostrarJuegosMesYArcade(d, 'Enero'), datosPasados);
+    check((await page.$$('.check-juego:checked')).length === 0 && (await page.textContent('#progresoJuegosMes')).includes('0/2') && (await ev(() => localStorage.getItem('juegosPasados'))) === null, 'juegos pasados: se borran al cambiar de mes');
+    // Del mismo mes pero de hace más de 45 días (el año anterior): también se borra
+    await ev(() => localStorage.setItem('juegosPasados', JSON.stringify({ mes: 'Enero', desde: Date.now() - 50 * 86400000, juegos: { 'mes:sonic': 1 } })));
+    await ev(d => mostrarJuegosMesYArcade(d, 'Enero'), datosPasados);
+    check((await page.$$('.check-juego:checked')).length === 0, 'juegos pasados: lo de hace más de 45 días no cuenta');
+    // Si el navegador no deja guardar, la web sigue funcionando
+    await ev(() => { window.__lsSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('bloqueado'); }; });
+    await page.$eval('#juegosMesLista .custom-item:nth-child(1) .check-juego', e => e.click());
+    check((await page.textContent('#progresoJuegosMes')).includes('1/2'), 'juegos pasados: sin almacenamiento se puede marcar igual');
+    await ev(() => { Storage.prototype.setItem = window.__lsSet; window.fetch = window.__fetchOrigP; localStorage.removeItem('juegosPasados'); if (window.__cajaOculta) document.getElementById('juegosProximoSorteo').classList.add('hidden'); });
     // Los juegos guardados sin duración (formato antiguo) se vuelven a leer de Telegram una vez
     const guardado = { mes: await db('mes_sorteo'), jp: await db('juegos_proximo_sorteo') };
     await ev(() => { window.__orig2 = obtenerJuegosMesYArcade; window.__pedidos2 = 0; juegosBuscadosMes = '';
